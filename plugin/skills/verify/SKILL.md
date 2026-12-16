@@ -32,9 +32,16 @@ allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAU
 
 If `Catalog present` is `NO`, stop and tell the user to run `/qa-my-app:init` first.
 
-**Browser-agent pre-check.** Before spawning any browser agents, verify `.claude/agents/qa-page-analyzer.md` and `.claude/agents/qa-test-runner.md` exist. If either is missing, `mkdir -p .claude/agents`, then read the matching template from `${CLAUDE_PLUGIN_ROOT}/agents/` and write it, applying the `${user_config.browser_engine}` `mcpServers` block exactly as `/qa-my-app:init` Phase 0 documents. Leave existing files untouched.
+**Browser-agent pre-check.** Before spawning any browser agents, verify `.claude/agents/qa-page-analyzer.md` and `.claude/agents/qa-test-runner.md` exist. If either is missing, `mkdir -p .claude/agents`, then read the matching template from `${CLAUDE_PLUGIN_ROOT}/agents/` and write it, applying the `${user_config.browser_engine}` `mcpServers` block exactly as `/qa-my-app:init` Phase 0 documents. Leave existing files untouched. When `${user_config.auth_mode}` is `per-role`, also install any missing per-role agent pairs exactly as `/qa-my-app:init` Phase 0.5 step 5 documents.
 
 When spawning `test-author`, use the plugin-namespaced name (`qa-my-app:test-author`). Browser agents use the project-level names (`qa-page-analyzer`, `qa-test-runner`). All are pre-approved in `allowed-tools`.
+
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file.
+1. Find the spawn's role. For a task: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
+2. If `${user_config.auth_mode}` is `per-role`, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run. If the role has an entry whose `authMode` is `storage-state`, use agent `<base>-<slug>` (`<base>` is `qa-page-analyzer` or `qa-test-runner`; `<slug>` is that entry's `slug`) with `settings.loginState` = `"storage-state"`. If that entry has `resolved: false`, tell the user its `reason` once and still spawn the agent. If `.claude/agents/<base>-<slug>.md` does not exist: for an analyzer, spawn `<base>` with `loginState` `"none"`; for a runner, do not spawn — record the task as BLOCKED with the note `no browser agent for role <role> — re-run /qa-my-app:init`.
+3. Else, if `${user_config.auth_mode}` is `storage-state` and `${user_config.browser_engine}` is `playwright` or empty, use `<base>` with `loginState` `"storage-state"`.
+4. Otherwise use `<base>` with `loginState` `"none"`.
+Never read a storage-state file, never print one, and never put a username or password in a payload.
 
 ### Phase 0 — Resolve scope + acceptance criteria
 
@@ -58,7 +65,7 @@ Print the resolved scope back to the user before doing work: the routes, their e
 
 For each affected route, the underlying page may have changed, so re-derive its tasks rather than trusting stale ones:
 
-1. Spawn `qa-page-analyzer` (one per route, batched up to `${user_config.parallel_agents}`) with the standard analysis payload (same shape as `/qa-my-app:init` Phase 3, secrets resolved via `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` when `auth_mode` is `per-role`).
+1. Spawn `qa-page-analyzer` (one per route, batched up to `${user_config.parallel_agents}`) — or its per-role copy, per the dispatch block — with the standard analysis payload (same shape as `/qa-my-app:init` Phase 3).
 2. Spawn `qa-my-app:test-author` for each analysis, passing the normal `settings` PLUS:
    ```json
    {
@@ -76,7 +83,7 @@ Reuse the `/qa-my-app:run-all` dispatch/verify loop, scoped to just the collecte
 
 1. `runId = <UTC ISO-8601, ':' → '-'>`; `runRoot = QA-tests/results/runs/<runId>`. Create it and one subfolder per task.
 2. Write `<runRoot>/run.json` (include `"filter": "<resolved scope>"` and, if present, `"acceptanceCriteria": [...]`).
-3. Dispatch `qa-test-runner` subagents in parallel batches of `${user_config.parallel_test_runners}`, exactly as `/qa-my-app:run-all` Phase 2 does (per-role credentials resolved once up front). Each runner fills and submits the forms for real and writes `result.md` with embedded screenshots and — when the task carries acceptance criteria — the `## Acceptance criteria` results table.
+3. Dispatch `qa-test-runner` subagents in parallel batches of `${user_config.parallel_test_runners}`, exactly as `/qa-my-app:run-all` Phase 2 does (browser agent and `loginState` chosen per task by the dispatch block). Each runner fills and submits the forms for real and writes `result.md` with embedded screenshots and — when the task carries acceptance criteria — the `## Acceptance criteria` results table.
 4. Verify each result with `node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runRoot>/<taskId>"` (trust its `valid`/`issues`; keep its `warnings` for step 5); one retry on verification failure.
 5. **Vision spot-check** every verified result per the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md): `Read` the screenshots referenced by FAIL/BLOCKED TCs, plus the last embedded screenshot of each PASS task (and the first one when step 4 returned `warnings`), and compare each image to its claim in `result.md`. Review directly when the batch's image set is ≤ 12 images; above that, fan out `Agent(qa-my-app:result-reviewer)` in batches of `${user_config.parallel_test_runners}`. A `mismatch` counts as a verification failure — the same one-retry path as step 4, then re-verify + re-check.
 6. After every state transition, refresh the dashboard: `node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" "<runRoot>"`.
@@ -107,4 +114,4 @@ If any acceptance criterion is unverified or any task failed, list those first �
 - The skill never drives the browser itself — analysis and execution go through the subagents.
 - Always re-author affected tasks before running; a change-scoped verify must reflect the current page, not a stale task.
 - Never edit historical runs. `QA-tests/tasks/*.md` are rewritten only in Phase 1, never during the run.
-- Keep secrets out of output — resolve credentials via `auth-resolve.mjs`, never print resolved passwords.
+- Never ask for, accept or print a password; logged-in testing uses saved logins only.

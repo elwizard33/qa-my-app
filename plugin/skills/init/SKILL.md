@@ -24,9 +24,9 @@ Before Phase 0, collect these three facts and keep them for the rest of this ski
 | Headless | `${user_config.browser_headless}` |
 | Settle ms | `${user_config.settle_ms}` |
 | Auth mode | `${user_config.auth_mode}` |
+| Saved login (storage-state mode) | `${user_config.auth_storage_state_path}` |
 | Default role | `${user_config.default_role}` |
 | Available roles | `${user_config.available_roles}` |
-| Credential map | `${user_config.auth_credentials_file}` |
 | Task depth | `${user_config.task_depth}` |
 | Max tasks per route | `${user_config.max_tasks_per_route}` |
 | Excluded globs | `${user_config.exclude_globs}` |
@@ -35,7 +35,7 @@ If any value is empty, fall back to a sensible default.
 
 ## Instructions
 
-When spawning subagents, use the **plugin-namespaced names** for the non-browser agents (`qa-my-app:route-discoverer`, `qa-my-app:test-author`) and the **project-level name** for the browser agent (`qa-page-analyzer`, installed in Phase 0 below). All are pre-approved in `allowed-tools` above.
+When spawning subagents, use the **plugin-namespaced names** for the non-browser agents (`qa-my-app:route-discoverer`, `qa-my-app:test-author`) and the **project-level names** for the browser agents (`qa-page-analyzer`, or `qa-page-analyzer-<slug>` per role — installed in Phases 0 and 0.5 below). All are pre-approved in `allowed-tools` above.
 
 If `Existing QA-tests folder` is `EXISTS`, **stop** and tell the user to run `/qa-my-app:sync` instead, or delete `QA-tests/` first.
 
@@ -67,42 +67,47 @@ If either file already exists (e.g. the user has customised it), leave it unchan
         args: ["-y", "chrome-devtools-mcp@1.6.0", "--isolated", "--headless"]
   ```
   (Drop `--headless` if `${user_config.browser_headless}` is `false`. Chrome-only.)
+
+**Saved login for `storage-state` mode.** If `${user_config.auth_mode}` is `storage-state` and the engine is `playwright` (or empty), in both freshly written files replace the `args:` line with:
+```yaml
+      args: ["-y", "@playwright/mcp@0.0.78", "--isolated", "--storage-state", "${user_config.auth_storage_state_path}"]
+```
+Do not touch a file you left unchanged because it already existed.
+
 The capability map for both engines is inlined in each browser agent template.
 
 > Project-scope (not plugin-scope) because only `.claude/agents/` agents may declare inline `mcpServers` — that is what gives each parallel spawn its own isolated browser process.
 
 ---
 
-### Phase 0.5 — Scaffold the per-role credential map
+### Phase 0.5 — Saved logins per role
 
-When `${user_config.auth_mode}` is `per-role` (or `${user_config.available_roles}` lists more than one role), bootstrap the gitignored credential map so the user has a place to put a different login per role.
+Run this phase only when `${user_config.auth_mode}` is `per-role`. QA My App never handles passwords: each protected role uses a Playwright storage-state file (cookies + localStorage) that the user saves after logging in themselves, and that role's browser agents load it when their browser starts.
 
-1. Create the folder: `mkdir -p QA-tests/.qa-catalog/state`.
-2. **Only if** `QA-tests/.qa-catalog/auth.local.json` does not already exist, write a template built from `${user_config.available_roles}` (plus `${user_config.default_role}` and `anonymous`). Every protected role gets a `shared-credentials` stub whose password is an `${ENV_VAR}` reference — **never** a literal secret:
+1. Create the folder `QA-tests/.qa-catalog/state` (`mkdir -p QA-tests/.qa-catalog/state`).
+2. **Only if** `QA-tests/.qa-catalog/auth.local.json` does not exist, write a map built from `${user_config.available_roles}` plus `${user_config.default_role}` and `anonymous`. `anonymous` gets `{ "authMode": "none" }`; every other role gets a `storage-state` entry whose path is `QA-tests/.qa-catalog/state/<role>.json`:
    ```json
    {
-     "version": 1,
+     "version": 2,
      "defaultRole": "${user_config.default_role}",
      "roles": {
        "anonymous": { "authMode": "none" },
-       "admin": { "authMode": "shared-credentials", "loginUrl": "/login", "username": "admin@example.test", "password": "${QA_CRED_ADMIN_PASSWORD}" },
-       "user":  { "authMode": "shared-credentials", "loginUrl": "/login", "username": "user@example.test",  "password": "${QA_CRED_USER_PASSWORD}" }
+       "admin": { "authMode": "storage-state", "storageStatePath": "QA-tests/.qa-catalog/state/admin.json" }
      }
    }
    ```
-   Name one env var per role (`QA_CRED_<ROLE>_PASSWORD`). Leave it for the user to fill — do not invent passwords.
-3. **Gitignore the secrets.** Ensure the target project's root `.gitignore` contains both lines (append only if missing):
+3. **Gitignore the saved logins.** Ensure the project's root `.gitignore` contains both lines (append only if missing):
    ```
    QA-tests/.qa-catalog/auth.local.json
    QA-tests/.qa-catalog/state/
    ```
-4. Validate + report status (redacted — never prints passwords):
-   ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --status
-   ```
-   Tell the user which roles are unresolved (e.g. "set `QA_CRED_ADMIN_PASSWORD` in your shell or CI before running protected tasks").
-
-If `auth_mode` is `none`, `shared-credentials`, or `storage-state`, skip this phase — the single-credential path still works unchanged.
+4. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` and keep the result.
+5. **Write one browser-agent pair per saved-login role.** Only when `${user_config.browser_engine}` is `playwright` (or empty). For every role whose `authMode` is `storage-state`:
+   - If `.claude/agents/qa-page-analyzer-<slug>.md` does not exist (`<slug>` is the role's `slug` from step 4), read `${CLAUDE_PLUGIN_ROOT}/agents/qa-page-analyzer.md` and write it there with exactly three changes: the `name:` line becomes `name: qa-page-analyzer-<slug>`; append ` Signed in as role <role> from a saved login.` to the end of the `description:` value; the `args:` line becomes `      args: ["-y", "@playwright/mcp@0.0.78", "--isolated", "--storage-state", "<storageStatePath>"]` with the role's `storageStatePath` exactly as written in the map.
+   - Do the same for `qa-test-runner` → `.claude/agents/qa-test-runner-<slug>.md`.
+   - Leave existing files unchanged.
+   If the engine is `chrome-devtools`, write no per-role agents and tell the user once: "Logged-in testing needs the Playwright engine; protected pages will be reported BLOCKED on chrome-devtools."
+6. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs"` and show its output. For each `✗` role, tell the user to log in to the app as that role and save the browser's storage state to the listed path, following Playwright's authentication guide: https://playwright.dev/docs/auth. Never ask for a password. If the user pastes one, say it is not used and is not stored.
 
 ---
 
@@ -171,16 +176,12 @@ It returns a rich JSON array (path, sourceFile, requiresAuth, rolesAllowed, guar
 ### Phase 3 — Analyze pages (parallel, isolated browser processes)
 Run **`qa-page-analyzer`** subagents in concurrent batches of `${user_config.parallel_agents}`. Each spawn starts its own Playwright process — no shared state, no coordination needed.
 
-When `auth_mode` is `per-role`, first resolve the credential map once (passwords interpolated from env vars) and reuse it for every analyzer:
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json
-```
-
-When `auth_mode` is `shared-credentials`, resolve the default role the same way — `auth_password` is `sensitive: true`, so Claude Code keeps it in the OS keychain and **never substitutes it into skill or agent content**:
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --role "${user_config.default_role}" --json
-```
-Give the default role a `shared-credentials` entry in `auth.local.json` whose `password` is a `${ENV_VAR}` reference. Never inline `${user_config.auth_password}` into an agent payload — it resolves to that literal string, not the password.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file.
+1. Find the spawn's role. For a task: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
+2. If `${user_config.auth_mode}` is `per-role`, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run. If the role has an entry whose `authMode` is `storage-state`, use agent `<base>-<slug>` (`<base>` is `qa-page-analyzer` or `qa-test-runner`; `<slug>` is that entry's `slug`) with `settings.loginState` = `"storage-state"`. If that entry has `resolved: false`, tell the user its `reason` once and still spawn the agent. If `.claude/agents/<base>-<slug>.md` does not exist: for an analyzer, spawn `<base>` with `loginState` `"none"`; for a runner, do not spawn — record the task as BLOCKED with the note `no browser agent for role <role> — re-run /qa-my-app:init`.
+3. Else, if `${user_config.auth_mode}` is `storage-state` and `${user_config.browser_engine}` is `playwright` or empty, use `<base>` with `loginState` `"storage-state"`.
+4. Otherwise use `<base>` with `loginState` `"none"`.
+Never read a storage-state file, never print one, and never put a username or password in a payload.
 
 Per-agent input:
 ```json
@@ -193,14 +194,13 @@ Per-agent input:
     "settleMs": ${user_config.settle_ms},
     "authMode": "${user_config.auth_mode}",
     "defaultRole": "${user_config.default_role}",
-    "credentials": { "username": "${user_config.auth_username}", "password": "<resolved via auth-resolve.mjs — never ${user_config.auth_password}>" },
-    "credentialsByRole": { ...roles object from auth-resolve.mjs, or omit if not per-role... },
-    "storageStatePath": "${user_config.auth_storage_state_path}"
+    "role": "<the route's analysis role>",
+    "loginState": "<storage-state | none, from the dispatch block>"
   }
 }
 ```
 
-If a route requires authentication and `auth_mode` is `none`, record `requiresAuth: true` and the auth-wall behavior in the analysis — do not skip it.
+If a route requires authentication and no saved login applies, the analyzer records `authFailed: true` with an `authNote` — do not skip it.
 
 ### Phase 4 — Author tasks (parallel)
 For each Page Analysis, spawn a **`test-author`** subagent. Run up to `${user_config.parallel_test_authors}` concurrently. Pass each agent:
@@ -253,7 +253,7 @@ After all tasks are authored, write:
      "auth": {
        "mode": "per-role",
        "defaultRole": "anonymous",
-       "credentialSource": "QA-tests/.qa-catalog/auth.local.json",
+       "loginMap": "QA-tests/.qa-catalog/auth.local.json",
        "rolesUsed": ["admin", "manager", "user"],
        "rolesConfigured": ["admin", "user"]
      },
@@ -271,7 +271,7 @@ After all tasks are authored, write:
      ]
    }
    ```
-   The `stack` block is sourced verbatim from `detect-framework.mjs` output. The `integrations` block records the Phase 0 selection so the test-runner can later file defects against the chosen tracker via its MCP. The `auth` block holds **no secrets** — `rolesUsed` is the distinct set of `rolesAllowed` across all routes (plus `defaultRole`), and `rolesConfigured` is the `rolesResolved` list from `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --status --json`. It lets `/qa-my-app:status` report which roles still need credentials.
+   The `stack` block is sourced verbatim from `detect-framework.mjs` output. The `integrations` block records the Phase 0 selection so the test-runner can later file defects against the chosen tracker via its MCP. The `auth` block holds **no secrets** — `rolesUsed` is the distinct set of `rolesAllowed` across all routes (plus `defaultRole`), and `rolesConfigured` is the `rolesResolved` list from `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json`. It lets `/qa-my-app:status` report which roles still need a saved login.
 2. `QA-tests/catalog.md` — human-readable table grouped by route, with columns: Path • Auth • Roles • Tasks.
 3. `QA-tests/routes/<slug>.md` — one file per route containing the raw Page Analysis (element inventory).
 4. `QA-tests/.qa-catalog/fingerprints.json` — `{ "<sourceFile>": "<sha256>" }` for every analyzed source file. Compute SHAs with: `node "${CLAUDE_PLUGIN_ROOT}/scripts/fingerprint.mjs" <files...>`.
@@ -281,11 +281,11 @@ Print a **✓ checklist receipt** so the user can see exactly what was created, 
 
 ```
   ✓ QA-tests/ initialized
-  ✓ 2 browser agents installed to .claude/agents/ (engine: <browser_engine>)
+  ✓ <2 + 2×R> browser agents installed to .claude/agents/ (engine: <browser_engine>; R = per-role pairs)
   ✓ Framework detected: <framework> @ <dev URL>
   ✓ <N> routes discovered (<M> protected, <K> role-restricted)
   ✓ <T> tasks authored (depth: <task_depth>, max <max_tasks_per_route>/route)
-  ✓ Per-role credentials: <X/Y roles resolved | "single shared credential" | "none">
+  ✓ Saved logins: <X/Y roles ready | "single saved login" | "none">
   ✓ Catalog written: QA-tests/catalog.md + catalog.json (v3)
   ✓ <N> source fingerprints recorded
   ✓ Issue trackers: <list selected, or "none">
@@ -297,4 +297,4 @@ Print a **✓ checklist receipt** so the user can see exactly what was created, 
 Then add these notes below the receipt:
 - Effective parallelism used (page-analyzers / test-authors).
 - Reminder: run `/qa-my-app:sync` after code changes; `/qa-my-app:status` reports drift on demand.
-- Commit `.claude/agents/qa-page-analyzer.md` and `.claude/agents/qa-test-runner.md` so the whole team shares the same browser-agent versions.
+- Commit every `.claude/agents/qa-*.md` file (they hold only file paths, no secrets) so the whole team shares the same browser agents. Never commit `QA-tests/.qa-catalog/state/` — those files are live sessions.

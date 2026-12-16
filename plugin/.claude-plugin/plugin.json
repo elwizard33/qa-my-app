@@ -12,7 +12,18 @@
   "homepage": "https://elwizard33.github.io/qa-my-app/",
   "repository": "https://github.com/elwizard33/qa-my-app",
   "license": "MIT",
-  "keywords": ["qa", "testing", "playwright", "claude-code", "claude-code-plugin", "e2e", "qa-automation", "regression-testing", "test-generation", "route-discovery"],
+  "keywords": [
+    "qa",
+    "testing",
+    "playwright",
+    "claude-code",
+    "claude-code-plugin",
+    "e2e",
+    "qa-automation",
+    "regression-testing",
+    "test-generation",
+    "route-discovery"
+  ],
   "agents": [
     "./agents/route-discoverer.md",
     "./agents/test-author.md",
@@ -79,32 +90,13 @@
     "auth_mode": {
       "type": "string",
       "title": "Auth mode",
-      "description": "How protected routes are authenticated: none, shared-credentials (use the single username/password below for every protected route), storage-state (reuse a Playwright storageState JSON from auth_storage_state_path), per-role (look up the task's required role in the gitignored QA-tests/.qa-catalog/auth.local.json credential map — supports a different login per role).",
+      "description": "How protected routes are reached: none, storage-state (one saved Playwright login at auth_storage_state_path for every protected route), or per-role (a saved login per role, listed in the gitignored QA-tests/.qa-catalog/auth.local.json). QA My App never handles passwords: you log in yourself once and save the browser's storage state; the Playwright browser process loads it. Playwright engine only.",
       "default": "none"
-    },
-    "auth_username": {
-      "type": "string",
-      "title": "Default auth username",
-      "description": "Username used when auth_mode is shared-credentials.",
-      "default": ""
-    },
-    "auth_password": {
-      "type": "string",
-      "title": "Default auth password",
-      "description": "Password used when auth_mode is shared-credentials. Stored in the OS keychain. Note: Claude Code never substitutes sensitive config into skill or agent content, so the skills resolve the shared password via scripts/auth-resolve.mjs instead — give your default role a shared-credentials entry in QA-tests/.qa-catalog/auth.local.json with a ${ENV_VAR} password reference.",
-      "sensitive": true,
-      "default": ""
     },
     "auth_storage_state_path": {
       "type": "file",
       "title": "Playwright storageState file",
-      "description": "Path to a Playwright storageState JSON file (cookies + localStorage). Used when auth_mode is storage-state.",
-      "default": ""
-    },
-    "auth_credentials_file": {
-      "type": "file",
-      "title": "Per-role credential map",
-      "description": "Path to the per-role credential map used when auth_mode is per-role. Defaults to QA-tests/.qa-catalog/auth.local.json (scaffolded by /qa-my-app:init). This file is gitignored; it holds non-secret usernames + storageState paths and references passwords via ${ENV_VAR} so no plaintext secret is ever written to disk. Resolved by scripts/auth-resolve.mjs.",
+      "description": "Path to a Playwright storageState JSON (cookies + localStorage) captured after you log in yourself. Used when auth_mode is storage-state. Loaded by the browser agent's Playwright process; QA My App never reads it. Keep it gitignored — it is a live session.",
       "default": ""
     },
     "default_role": {

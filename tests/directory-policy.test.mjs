@@ -82,3 +82,32 @@ describe("directory policy: no remote browser engine", () => {
     assert.deepEqual(hits.map(rel), []);
   });
 });
+
+describe("directory policy: no credential handling", () => {
+  const md = () => TEXT_FILES.filter((f) => f.endsWith(".md") || f.endsWith(".json"));
+
+  test("no password or env-var credential text in skills, agents or manifest", () => {
+    const rx = /QA_CRED|shared-credentials|credentialsByRole|auth_password|auth_username|\$\{ENV_VAR\}|"password"/;
+    assert.deepEqual(md().filter((f) => rx.test(text(f))).map(rel), []);
+  });
+
+  test("userConfig has no username/password/credential-file options", () => {
+    const uc = JSON.parse(text(join(PLUGIN, ".claude-plugin", "plugin.json"))).userConfig;
+    for (const k of ["auth_username", "auth_password", "auth_credentials_file"]) assert.equal(uc[k], undefined, k);
+  });
+
+  test("browser agents read loginState, and init writes per-role agents with --storage-state", () => {
+    for (const a of ["qa-page-analyzer.md", "qa-test-runner.md"]) {
+      assert.match(text(join(PLUGIN, "agents", a)), /settings\.loginState/);
+    }
+    const init = text(join(PLUGIN, "skills", "init", "SKILL.md"));
+    assert.match(init, /"--isolated", "--storage-state"/);
+    assert.match(init, /qa-test-runner-<slug>/);
+  });
+
+  test("every browser-dispatching skill carries the role-dispatch block", () => {
+    for (const s of ["init", "run", "run-all", "verify", "scan", "sync"]) {
+      assert.match(text(join(PLUGIN, "skills", s, "SKILL.md")), /Pick the browser agent for each spawn/, s);
+    }
+  });
+});

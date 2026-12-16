@@ -46,28 +46,21 @@ You are a page-analysis specialist. You drive a real browser to understand a sin
     "settleMs": 5000,
     "authMode": "per-role",
     "defaultRole": "anonymous",
-    "credentials": { "username": "...", "password": "..." },
-    "credentialsByRole": {
-      "admin": { "authMode": "shared-credentials", "loginUrl": "/login", "username": "...", "password": "...", "storageStatePath": "", "resolved": true }
-    },
-    "storageStatePath": ""
+    "role": "admin",
+    "loginState": "storage-state"
   }
 }
 ```
 
-> `credentialsByRole` is the per-role credential map resolved by the orchestrator from `QA-tests/.qa-catalog/auth.local.json`. `credentials` is the legacy single shared pair used when no map is supplied.
+> `settings.loginState` is `"storage-state"` when this agent's Playwright process was started with the role's saved login (`--storage-state` in your `mcpServers` args), and `"none"` when the browser is anonymous. You never receive or type a password.
 
 ## Process
 
 1. **Read the source file(s)** for the route to understand intent and find form schema definitions (zod, yup, formik, react-hook-form, Angular reactive forms, etc.), validation messages, API calls, feature flags, and role/permission guards. This is essential context — the DOM alone will not reveal validation rules.
 
-2. **Open the page** at `${devUrl}${route.path}`. Wait `settings.settleMs` after navigation. Auth handling:
-   - **Pick the role.** If `route.rolesAllowed` is non-empty, choose its first entry as the analysis role; if it is `[]` (any authenticated user) use `settings.defaultRole`; if `null`/absent treat the route as `anonymous`. Call this `analysisRole`.
-   - **Resolve the credential.** If `settings.credentialsByRole[analysisRole]` exists, use its `authMode` + `username`/`password`/`loginUrl`/`storageStatePath` (this overrides the top-level `authMode`). Otherwise fall back to the top-level `settings.authMode` + `settings.credentials` / `settings.storageStatePath`. If the chosen entry has `resolved: false`, record `authFailed: true` with the unset credential noted — do not guess.
-   - effective authMode `"none"` → load directly.
-   - effective authMode `"shared-credentials"` → if redirected to a login wall, fill `username` / `password` and re-navigate.
-   - effective authMode `"storage-state"` → read the JSON file at the resolved `storageStatePath`, then inject the stored auth state before navigating: use the engine's script-evaluation tool (Playwright `browser_evaluate`, Chrome DevTools `evaluate_script`) to restore `localStorage` entries and assign `document.cookie` for cookies. Re-navigate after injection.
-   - If `requiresAuth` is true but auth fails, record `authFailed: true` and the auth-wall description; do **not** skip the route.
+2. **Open the page** at `${devUrl}${route.path}`. Wait `settings.settleMs` after navigation. Login state:
+   - You never log in and never handle passwords. If `settings.loginState` is `"storage-state"`, your browser process started with the saved login for `settings.role`, so you are already signed in. If it is `"none"`, the browser is anonymous.
+   - If the route `requiresAuth` and you land on a login wall or sign-in form, record `authFailed: true`, describe the wall, and set `authNote` to `"no saved login for role <settings.role>"` when `loginState` is `"none"`, otherwise `"saved login for role <settings.role> expired — re-capture its storageState file"`. Do **not** skip the route — inventory what is visible.
 
 3. **Capture initial state**:
    - Page title, URL after redirects.
@@ -106,6 +99,7 @@ Return only this JSON (no prose):
   "title": "Customers",
   "requiresAuth": false,
   "authFailed": false,
+  "authNote": "",
   "rolesAllowed": ["admin", "user"],
   "analyzedAsRole": "admin",
   "elements": {
@@ -143,7 +137,7 @@ Return only this JSON (no prose):
 
 ## Memory
 Persist in project memory:
-- Auth flow used to log in (URL, selectors, expected post-login URL).
+- Which routes bounce to a login wall without a saved login.
 - Common modal library used (Radix, Headless UI, etc.) and its open/close selectors.
 - Seeding URL or fixture commands if you discovered them.
 - Role → route mapping you've inferred (e.g. "admin sees the /settings/billing link").

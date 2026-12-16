@@ -132,7 +132,8 @@ All TCs above pass AND no unexpected console/network errors<!-- , AND every acce
 - Use plain numbered steps a human or runner can follow without re-reading the source.
 - Reference exact button labels and field names from the analysis — no paraphrasing.
 - Never write "verify the page works" — always say what to observe.
-- If the page has authentication, the first step is "Sign in as <role>". Don't include credentials in the task — the runner resolves the role named in the `Required role` field against the user-maintained, gitignored `QA-tests/.qa-catalog/auth.local.json` credential map (via `scripts/auth-resolve.mjs`). Never write a literal username or password into a task file.
+- If the page has authentication, set `Requires auth: yes` and the `Required role`. Do not write a sign-in step or any credentials: the runner's browser starts already signed in for that role from a saved login. Never write a literal username or password into a task file.
+- **Login and sign-up pages themselves:** author every validation and negative case (empty fields, malformed email, too-short input) with obviously fake dummy values such as `not-an-email` and `x`. Author the valid-credential success case as a TC whose only step is `Mark BLOCKED — requires a real password, which QA My App v2 does not handle`, so the runner reports it BLOCKED instead of guessing.
 - Keep it deterministic. Avoid words like "should", "ideally". Use "is", "must".
 
 ## Memory

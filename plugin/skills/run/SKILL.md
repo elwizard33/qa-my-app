@@ -41,21 +41,15 @@ Locate the task file matching `$ARGUMENTS`. If none found, list available task i
 
 ### Phase 2 — Dispatch the runner
 
-**Resolve per-role credentials first.** When `auth_mode` is `per-role`, load the credential map (secrets interpolated from env vars):
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json
-```
-Use the returned `roles` object as `credentialsByRole`. If the file is absent (`present: false`) or `auth_mode` is not `per-role`, omit `credentialsByRole` and let the runner fall back to the single shared credential below. Never print resolved passwords back to the user.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file.
+1. Find the spawn's role. For a task: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
+2. If `${user_config.auth_mode}` is `per-role`, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run. If the role has an entry whose `authMode` is `storage-state`, use agent `<base>-<slug>` (`<base>` is `qa-page-analyzer` or `qa-test-runner`; `<slug>` is that entry's `slug`) with `settings.loginState` = `"storage-state"`. If that entry has `resolved: false`, tell the user its `reason` once and still spawn the agent. If `.claude/agents/<base>-<slug>.md` does not exist: for an analyzer, spawn `<base>` with `loginState` `"none"`; for a runner, do not spawn — record the task as BLOCKED with the note `no browser agent for role <role> — re-run /qa-my-app:init`.
+3. Else, if `${user_config.auth_mode}` is `storage-state` and `${user_config.browser_engine}` is `playwright` or empty, use `<base>` with `loginState` `"storage-state"`.
+4. Otherwise use `<base>` with `loginState` `"none"`.
+Never read a storage-state file, never print one, and never put a username or password in a payload.
+If the dispatch block says the task is BLOCKED (no agent for its role), tell the user why and stop.
 
-**Resolving the shared password.** `auth_password` is declared `sensitive: true`, so Claude Code stores it in the OS keychain and **never substitutes it into skill or agent content** — writing `${user_config.auth_password}` here would hand the runner that literal string, not the password. When `auth_mode` is `shared-credentials`, resolve the credential through the same script instead:
-
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --role "${user_config.default_role}" --json
-```
-
-Give the default role a `shared-credentials` entry in `QA-tests/.qa-catalog/auth.local.json` whose `password` is a `${ENV_VAR}` reference. If that lookup returns `resolved: false`, tell the user which env var is missing and stop before running protected tasks — do not fall back to an empty password.
-
-Spawn the project-level agent **`qa-test-runner`** with this payload:
+Spawn the chosen project-level runner (`qa-test-runner` or `qa-test-runner-<slug>`) with this payload:
 
 ```json
 {
@@ -70,9 +64,8 @@ Spawn the project-level agent **`qa-test-runner`** with this payload:
     "settleMs":       ${user_config.settle_ms},
     "authMode":       "${user_config.auth_mode}",
     "defaultRole":    "${user_config.default_role}",
-    "credentials":    { "username": "${user_config.auth_username}", "password": "<resolved via auth-resolve.mjs — never ${user_config.auth_password}>" },
-    "credentialsByRole": { ...roles object from auth-resolve.mjs, or omit if not per-role... },
-    "storageStatePath": "${user_config.auth_storage_state_path}"
+    "role":           "<the task's Required role>",
+    "loginState":     "<storage-state | none, from the dispatch block>"
   }
 }
 ```
@@ -89,7 +82,7 @@ Trust its `valid` / `issues` — do not re-validate the schema yourself — and 
 
 **Vision spot-check.** Apply the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md): for this single task, `Read` every screenshot referenced by a FAIL/BLOCKED TC; for a PASS, its last embedded screenshot — plus the first one when the gate returned `warnings` — and check each image against the claim in `result.md` (toast text, new row, error banner, correct route — never a blank/loader/login-wall frame unless the task expects one). A single-task image set is always small: review it directly here, do not spawn `qa-my-app:result-reviewer` for one task.
 
-**One retry.** If the gate is invalid **or** the vision check reports a `mismatch`: re-dispatch `qa-test-runner` once with the same payload (attempt 2), then re-run the gate and the spot-check. If it fails again, stop retrying — continue to Phase 4 so history and the dashboard still record what happened, and lead Phase 5's summary with the verification/vision failure instead of the runner's claimed verdict.
+**One retry.** If the gate is invalid **or** the vision check reports a `mismatch`: re-dispatch the same runner once with the same payload (attempt 2), then re-run the gate and the spot-check. If it fails again, stop retrying — continue to Phase 4 so history and the dashboard still record what happened, and lead Phase 5's summary with the verification/vision failure instead of the runner's claimed verdict.
 
 ### Phase 4 — Append to the run history + render dashboard
 Run, in order:

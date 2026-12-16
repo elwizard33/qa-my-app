@@ -29,7 +29,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(node "${CLAU
 
 If `Catalog present` is `NO`, stop and tell the user to run `/qa-my-app:init` first.
 
-This skill is the **supervisor**. It owns the task queue, hands work off to `qa-test-runner` (project-level, installed by `/qa-my-app:init` Phase 0) subagents, verifies each returned result, and re-dispatches until the queue is empty. Subagents are stateless workers — they get a task, they execute, they write `result.md` + screenshots, they return one JSON line, they're gone. The supervisor is the only thing that knows the run as a whole.
+This skill is the **supervisor**. It owns the task queue, hands work off to `qa-test-runner` / `qa-test-runner-<slug>` (project-level, installed by `/qa-my-app:init`) subagents, verifies each returned result, and re-dispatches until the queue is empty. Subagents are stateless workers — they get a task, they execute, they write `result.md` + screenshots, they return one JSON line, they're gone. The supervisor is the only thing that knows the run as a whole.
 
 ### Phase 0 — Pick which routes / tasks to test
 
@@ -59,17 +59,13 @@ Build the **work list** `tasks = [{ taskId, taskFile, route, status: "pending", 
 
 If the work list is empty, stop and tell the user nothing matched.
 
-**Resolve per-role credentials once for the whole run.** When `auth_mode` is `per-role`, load the credential map (passwords interpolated from env vars) a single time:
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json
-```
-Hold the returned `roles` object as `credentialsByRole` for the dispatch loop. If the file is absent (`present: false`) or `auth_mode` is not `per-role`, leave `credentialsByRole` unset and every runner falls back to the single shared credential. Surface any role with `resolved: false` to the user **once** here (e.g. "role `admin` has no QA_CRED_ADMIN_PASSWORD set — its tasks will be BLOCKED") so they can fix it before the run finishes. Never print resolved passwords.
-
-When `auth_mode` is `shared-credentials`, resolve the default role through the same script — `auth_password` is `sensitive: true`, so Claude Code holds it in the OS keychain and **never substitutes it into skill or agent content**:
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --role "${user_config.default_role}" --json
-```
-Give the default role a `shared-credentials` entry in `auth.local.json` whose `password` is a `${ENV_VAR}` reference. Never inline `${user_config.auth_password}` into a runner payload — it resolves to that literal string, not the password.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file.
+1. Find the spawn's role. For a task: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
+2. If `${user_config.auth_mode}` is `per-role`, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run. If the role has an entry whose `authMode` is `storage-state`, use agent `<base>-<slug>` (`<base>` is `qa-page-analyzer` or `qa-test-runner`; `<slug>` is that entry's `slug`) with `settings.loginState` = `"storage-state"`. If that entry has `resolved: false`, tell the user its `reason` once and still spawn the agent. If `.claude/agents/<base>-<slug>.md` does not exist: for an analyzer, spawn `<base>` with `loginState` `"none"`; for a runner, do not spawn — record the task as BLOCKED with the note `no browser agent for role <role> — re-run /qa-my-app:init`.
+3. Else, if `${user_config.auth_mode}` is `storage-state` and `${user_config.browser_engine}` is `playwright` or empty, use `<base>` with `loginState` `"storage-state"`.
+4. Otherwise use `<base>` with `loginState` `"none"`.
+Never read a storage-state file, never print one, and never put a username or password in a payload.
+Run the dispatch block once here, before Phase 1, and keep the chosen agent and `loginState` per task. Tell the user once about every role whose entry has `resolved: false` (its `reason`). Tasks the block marks BLOCKED go into the queue with `status: "complete"`, `verdict: "BLOCKED"`, `verificationIssues: ["no browser agent for role <role> — re-run /qa-my-app:init"]`.
 
 ### Phase 1 — Prepare run directory + task-queue index
 
@@ -138,7 +134,7 @@ Repeat:
    - Set `status = "dispatched"`, `attempt += 1`, `startedAt = <ISO-8601>`.
    - Save `task-queue.json`.
 
-3. **Hand off.** Spawn the project-level agent **`qa-test-runner`** for each picked task, in parallel within the batch. Each spawn gets its own Playwright process — no context coordination needed. Payload:
+3. **Hand off.** Spawn each picked task's chosen runner (`qa-test-runner` or `qa-test-runner-<slug>`), in parallel within the batch. Each spawn gets its own Playwright process — no context coordination needed. Payload:
    ```json
    {
      "taskId":    "<id>",
@@ -147,14 +143,13 @@ Repeat:
      "runId":     "<runId>",
      "devUrl":    "${user_config.dev_url}",
      "settings": {
-       "browserChannel":   "${user_config.browser_channel}",
-       "headless":         ${user_config.browser_headless},
-       "settleMs":         ${user_config.settle_ms},
-       "authMode":         "${user_config.auth_mode}",
-       "defaultRole":      "${user_config.default_role}",
-       "credentials":      { "username": "${user_config.auth_username}", "password": "<resolved via auth-resolve.mjs — never ${user_config.auth_password}>" },
-       "credentialsByRole": { ...the resolved roles object from Phase 0, or omit if not per-role... },
-       "storageStatePath": "${user_config.auth_storage_state_path}"
+       "browserChannel": "${user_config.browser_channel}",
+       "headless":       ${user_config.browser_headless},
+       "settleMs":       ${user_config.settle_ms},
+       "authMode":       "${user_config.auth_mode}",
+       "defaultRole":    "${user_config.default_role}",
+       "role":           "<the task's Required role>",
+       "loginState":     "<storage-state | none, from the dispatch block>"
      }
    }
    ```
