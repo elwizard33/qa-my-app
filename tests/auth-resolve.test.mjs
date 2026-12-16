@@ -133,4 +133,15 @@ describe("auth-resolve.mjs (v2, storage-state only)", () => {
     assert.match(r.stdout, /✗ admin: storage-state — storageState file not found: missing\.json/);
     p.cleanup();
   });
+
+  test("non-object role entries are unresolved, not a crash", () => {
+    const p = project();
+    p.json(AUTH, { version: 2, roles: { a: "x" } });
+    const r = run("auth-resolve.mjs", ["--json"], { cwd: p.dir });
+    assert.equal(r.status, 1);
+    const json = JSON.parse(r.stdout);
+    assert.equal(json.roles.a.resolved, false);
+    assert.match(json.roles.a.reason, /must be an object/);
+    p.cleanup();
+  });
 });

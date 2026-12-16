@@ -84,6 +84,7 @@ if (authMap.present && !authMap.error) {
 
 // v1.1.3 could write a real Browserbase key into these files; v2 removed that engine.
 const warnings = [];
+if (authMap.error) warnings.push(`${authMap.error} — fix the file; saved logins cannot be checked`);
 const agentsDir = join(cwd, ".claude", "agents");
 if (existsSync(agentsDir)) {
   for (const name of readdirSync(agentsDir)) {
@@ -171,7 +172,6 @@ if (credentials) {
   out.push("  Saved logins (QA-tests/.qa-catalog/auth.local.json):");
   for (const [name, r] of Object.entries(credentials.roles)) {
     const detail = r.resolved ? r.authMode : `${r.authMode} — ${r.reason}`;
-
     out.push(`  ${tick(r.resolved)} ${name}: ${detail}`);
   }
   out.push("");

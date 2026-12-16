@@ -21,11 +21,13 @@ export function roleSlug(name) {
 }
 
 export function resolveRole(cwd, name, def) {
-  const authMode = (def && def.authMode) || "none";
-  const storageStatePath = typeof def?.storageStatePath === "string" ? def.storageStatePath : "";
+  const notObject = def !== undefined && (def === null || typeof def !== "object" || Array.isArray(def));
+  const authMode = (!notObject && def && def.authMode) || "none";
+  const storageStatePath = !notObject && typeof def?.storageStatePath === "string" ? def.storageStatePath : "";
   const base = { role: name, slug: roleSlug(name), authMode, storageStatePath };
   const fail = (reason) => ({ ...base, resolved: false, reason });
 
+  if (notObject) return fail("role definition must be an object");
   if (def && ("password" in def || "username" in def || authMode === "shared-credentials")) {
     return fail(PASSWORD_REMOVED);
   }

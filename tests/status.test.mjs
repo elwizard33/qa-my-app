@@ -39,4 +39,13 @@ describe("status.mjs (v2)", () => {
     assert.match(human.stdout, /⚠ .*qa-test-runner\.md/);
     p.cleanup();
   });
+
+  test("status warns when the login map is invalid JSON", () => {
+    const p = project();
+    p.file(AUTH, "{ not valid json");
+    const { json } = runJson("status.mjs", ["--json"], { cwd: p.dir });
+    assert.equal(json.warnings.length, 1);
+    assert.match(json.warnings[0], /Invalid JSON/);
+    p.cleanup();
+  });
 });
