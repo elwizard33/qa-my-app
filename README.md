@@ -264,7 +264,7 @@ Verify it loaded by opening the plugin manager with `/plugin` and looking at the
 If you've cloned this repo and want to test changes without publishing, launch Claude Code with the `--plugin-dir` flag instead:
 
 ```bash
-claude --plugin-dir /path/to/qa-my-app
+claude --plugin-dir /path/to/qa-my-app/plugin
 ```
 
 The local copy takes precedence over any installed marketplace version for that session ([docs](https://code.claude.com/docs/en/plugins#test-your-plugins-locally)).
@@ -589,7 +589,7 @@ There are three `auth_mode` values:
 | `storage-state` | One saved login (`auth_storage_state_path`) is used for every protected route. |
 | `per-role` | A saved login per role, listed in `QA-tests/.qa-catalog/auth.local.json`. `/qa-my-app:init` (Phase 0.5) writes a `qa-page-analyzer-<role>` / `qa-test-runner-<role>` agent pair per role whose Playwright process starts with `--storage-state <that role's file>`. |
 
-To capture a storage state, follow [Playwright's authentication guide](https://playwright.dev/docs/auth): log in once per role and save the state to `QA-tests/.qa-catalog/state/<role>.json`. Never commit that folder; `/qa-my-app:init` adds `QA-tests/.qa-catalog/state/` to `.gitignore`.
+To capture a storage state, follow [Playwright's authentication guide](https://playwright.dev/docs/auth): log in once per role and save the state to `QA-tests/.qa-catalog/state/<role>.json`. Never commit a saved login. In `per-role` mode `/qa-my-app:init` adds `QA-tests/.qa-catalog/state/` to `.gitignore`; in `storage-state` mode, add your own storage-state file to `.gitignore`. If you change `auth_mode` or `auth_storage_state_path` later, delete the browser agent files in `.claude/agents/` (`qa-page-analyzer*.md`, `qa-test-runner*.md`) and re-run `/qa-my-app:init`.
 
 `auth.local.json` (version 2) maps roles to saved logins:
 

@@ -26,7 +26,7 @@ Follow [Playwright's authentication guide](https://playwright.dev/docs/auth): lo
 and save the storage state. Put each file at `QA-tests/.qa-catalog/state/<role>.json`.
 
 :::caution[A saved login is a live session]
-Never commit `QA-tests/.qa-catalog/state/`. `/qa-my-app:init` adds it to `.gitignore` for you.
+Never commit a saved login. In `per-role` mode `/qa-my-app:init` adds `QA-tests/.qa-catalog/state/` to `.gitignore`; in `storage-state` mode, add your own storage-state file to `.gitignore`.
 :::
 
 ## Map roles to saved logins
@@ -49,6 +49,8 @@ Paths resolve from the project root. For every `storage-state` role, `init` writ
 `qa-page-analyzer-<role>` and `qa-test-runner-<role>` agent pair into `.claude/agents/`. Each pair's
 Playwright process starts with `--storage-state <that role's file>`, so each role gets a browser that is
 already signed in.
+
+If you change `auth_mode` or `auth_storage_state_path` later, delete the browser agent files in `.claude/agents/` (`qa-page-analyzer*.md`, `qa-test-runner*.md`) first, then re-run `/qa-my-app:init`.
 
 ## Check what resolves
 

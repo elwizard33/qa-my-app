@@ -54,7 +54,7 @@ jobs:
           done
 
       # Behavioural tests for the deterministic Node helpers — the drift
-      # detector, the result-schema gate, and the credential resolver. Built on
+      # detector, the result-schema gate, and the saved-login checker. Built on
       # node:test so the repo keeps its zero-dependency posture.
       # The glob is intentionally unquoted: Node only accepts glob patterns for
       # --test from v21, so the shell expands it into an explicit file list that

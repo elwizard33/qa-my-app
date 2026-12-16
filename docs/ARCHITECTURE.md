@@ -66,7 +66,7 @@ Because tasks are uniform in shape, the orchestrator can fan them out across N r
 
 ## Drift detection (no hooks)
 
-v2 ships no hooks. `catalog-diff.mjs` runs on demand: `/qa-my-app:status` reports drift, `/qa-my-app:sync` re-analyses only the routes that drifted, and `/qa-my-app:run-all` checks it before a run. You can optionally add your own Git `pre-commit` hook that calls `catalog-diff.mjs --precommit`; the README has a copy-paste snippet.
+v2 ships no hooks. `catalog-diff.mjs` runs on demand: `/qa-my-app:status` reports drift, `/qa-my-app:sync` re-analyses only the routes that drifted, and `run-all`'s `changed` filter uses it. You can optionally add your own Git `pre-commit` hook that calls `catalog-diff.mjs --precommit`; the README has a copy-paste snippet.
 
 ## Why two project-scope agents
 
