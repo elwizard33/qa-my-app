@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Computes sha256 fingerprints for the given file paths. Prints JSON: { "<path>": "<sha>" }.
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";

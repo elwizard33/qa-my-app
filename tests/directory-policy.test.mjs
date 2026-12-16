@@ -1,0 +1,46 @@
+// Guards the directory-policy invariants for the shipped plugin folder.
+// The Claude plugin directory scans only plugin/; these checks keep out what
+// got v1.1.3 refused (docs/AUDIT.md, Pass 10). Later tasks append more blocks.
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const PLUGIN = join(ROOT, "plugin");
+
+function walk(dir) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    if (name === ".DS_Store") continue;
+    const abs = join(dir, name);
+    if (statSync(abs).isDirectory()) out.push(...walk(abs));
+    else out.push(abs);
+  }
+  return out;
+}
+const FILES = walk(PLUGIN);
+const rel = (abs) => relative(PLUGIN, abs).split("\\").join("/");
+const text = (abs) => readFileSync(abs, "utf8");
+const TEXT_FILES = FILES.filter((f) => /\.(md|mjs|json|html|txt)$/.test(f) || f.endsWith("LICENSE"));
+
+describe("directory policy: no local code that runs by itself", () => {
+  test("ships no hooks", () => {
+    assert.equal(existsSync(join(PLUGIN, "hooks")), false);
+    const manifest = JSON.parse(text(join(PLUGIN, ".claude-plugin", "plugin.json")));
+    assert.equal(manifest.hooks, undefined);
+  });
+
+  test("ships no shell scripts and no #! files", () => {
+    assert.deepEqual(FILES.filter((f) => f.endsWith(".sh")).map(rel), []);
+    assert.deepEqual(TEXT_FILES.filter((f) => text(f).startsWith("#!")).map(rel), []);
+  });
+
+  test("skills no longer mention hooks or the pre-commit installer", () => {
+    const md = TEXT_FILES.filter((f) => f.endsWith(".md"));
+    // resolve-browser-secrets is still named in init's stagehand bullet until Task 4 deletes it.
+    const hits = md.filter((f) => /install-precommit|file-change hook/.test(text(f)));
+    assert.deepEqual(hits.map(rel), []);
+  });
+});

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Maintains the QA-tests/results index after a /qa-my-app:run or /qa-my-app:run-all invocation.
 //
 // Usage:

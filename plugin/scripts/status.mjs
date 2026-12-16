@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Reports a one-shot health + inventory snapshot for the QA catalog in this project.
 // Read-only. Reused by /qa-my-app:status. Pure stdlib — no dependencies.
 //

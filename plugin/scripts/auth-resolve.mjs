@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Resolves per-role QA credentials from QA-tests/.qa-catalog/auth.local.json.
 // Read-only. Pure stdlib — no dependencies. Never writes secrets anywhere.
 //

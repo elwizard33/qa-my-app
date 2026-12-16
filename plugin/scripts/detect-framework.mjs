@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Detects the web framework + broader tech stack in the current project and prints a JSON descriptor to stdout.
 // Used by /qa-my-app:init and /qa-my-app:sync as dynamic context and persisted into QA-tests/catalog.json.
 

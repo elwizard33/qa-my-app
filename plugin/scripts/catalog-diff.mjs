@@ -1,12 +1,10 @@
-#!/usr/bin/env node
 // Compares source-file SHAs against QA-tests/.qa-catalog/fingerprints.json and emits a drift report.
+// Run on demand by /qa-my-app:status, /qa-my-app:sync and /qa-my-app:run-all (v2 ships no hooks).
 // Modes:
 //   --json           print JSON drift report to stdout (used as context in /qa-my-app:sync)
-//   --silent         emit nothing on no drift, short note on drift (for SessionStart/PostToolUse hooks)
+//   --silent         emit nothing on no drift, a one-line note on drift
 //   --notify         print a one-line nudge ("⚠ 2 routes drifted — run /qa-my-app:sync")
-//   --precommit      exit 1 if drift detected (used by .git/hooks/pre-commit)
-//   --session-start  marker flag (no behavioral change; lets hooks log differently)
-//   --post-tool      marker flag
+//   --precommit      exit 1 if drift detected (for a user-installed git pre-commit hook)
 
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -76,22 +74,6 @@ if (flags.has("--precommit")) {
 if (driftCount === 0) {
   if (flags.has("--silent")) process.exit(0);
   console.log("[qa-my-app] up to date");
-  process.exit(0);
-}
-
-if (flags.has("--session-start")) {
-  // Inject drift context into Claude's session via hookSpecificOutput.additionalContext
-  // per https://code.claude.com/docs/en/hooks#sessionstart-decision-control
-  const lines = [`[qa-my-app] ${driftCount} route(s) drifted from the catalog:`];
-  for (const s of stale) lines.push(`  ~ ${s.path} (${s.sourceFile})`);
-  for (const r of removed) lines.push(`  - ${r.path} (${r.sourceFile})`);
-  lines.push(`Suggest running /qa-my-app:sync to reconcile before authoring new tests.`);
-  process.stdout.write(JSON.stringify({
-    hookSpecificOutput: {
-      hookEventName: "SessionStart",
-      additionalContext: lines.join("\n"),
-    },
-  }));
   process.exit(0);
 }
 

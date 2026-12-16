@@ -2,7 +2,7 @@
 description: Bootstrap a fresh QA-tests/ folder in this project. Auto-detects the framework, discovers every route, loads each page in a real browser, inventories every form/button/modal/role guard, and writes deep test tasks. Use on a new project or to re-baseline the catalog. Optional argument is the dev server URL (defaults to the configured value, then to the framework-detected default).
 argument-hint: [dev-server-url]
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/fingerprint.mjs" *), Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/install-precommit.sh" *), Bash(git rev-parse *), Bash(mkdir -p *), Bash(claude mcp list *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/fingerprint.mjs" *), Bash(git rev-parse *), Bash(mkdir -p *), Bash(claude mcp list *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author)
 ---
 
 # /qa-my-app:init — Bootstrap QA-tests/
@@ -284,14 +284,7 @@ After all tasks are authored, write:
 3. `QA-tests/routes/<slug>.md` — one file per route containing the raw Page Analysis (element inventory).
 4. `QA-tests/.qa-catalog/fingerprints.json` — `{ "<sourceFile>": "<sha256>" }` for every analyzed source file. Compute SHAs with: `node "${CLAUDE_PLUGIN_ROOT}/scripts/fingerprint.mjs" <files...>`.
 
-### Phase 6 — Install pre-commit hook (optional but recommended)
-Run:
-```
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/install-precommit.sh"
-```
-This writes `.git/hooks/pre-commit` that re-fingerprints staged files and blocks the commit if `QA-tests/catalog.json` is stale, prompting the user to run `/qa-my-app:sync`.
-
-### Phase 7 — Summary
+### Phase 6 — Summary
 Print a **✓ checklist receipt** so the user can see exactly what was created, then the follow-up notes. Use the real numbers from this run (substitute the bracketed values):
 
 ```
@@ -304,7 +297,6 @@ Print a **✓ checklist receipt** so the user can see exactly what was created, 
   ✓ Catalog written: QA-tests/catalog.md + catalog.json (v3)
   ✓ <N> source fingerprints recorded
   ✓ Issue trackers: <list selected, or "none">
-  ✓ Pre-commit drift guard: <installed | skipped>
 
   You're ready. Run /qa-my-app:run-all to execute the suite,
   or /qa-my-app:status any time to check catalog health.
@@ -312,5 +304,5 @@ Print a **✓ checklist receipt** so the user can see exactly what was created, 
 
 Then add these notes below the receipt:
 - Effective parallelism used (page-analyzers / test-authors).
-- Reminder: run `/qa-my-app:sync` after code changes, or let the file-change hook nudge you.
+- Reminder: run `/qa-my-app:sync` after code changes; `/qa-my-app:status` reports drift on demand.
 - Commit `.claude/agents/qa-page-analyzer.md` and `.claude/agents/qa-test-runner.md` so the whole team shares the same browser-agent versions.

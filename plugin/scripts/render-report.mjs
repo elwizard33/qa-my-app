@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Render a self-contained, auto-refreshing HTML dashboard for a QA run.
 //
 // Usage:
