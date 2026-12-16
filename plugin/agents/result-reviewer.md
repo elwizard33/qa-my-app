@@ -26,8 +26,8 @@ For each task in the payload:
 
 **Journey results** (header row `| Kind | journey |`) replace the first two rules with these:
 
-- The image set is: every screenshot of each `FAIL` stage; every screenshot of each stage `BLOCKED` for a reason other than a dependency; the last attempted stage's screenshot; and the Cleanup stage's screenshot.
-- A stage `BLOCKED` with the line `- Blocked: depends on TC-NN` was never attempted, so it has no screenshot. It needs no image and is never a mismatch — review the stage it depends on instead.
+- The image set is: every screenshot of each `FAIL` stage; every screenshot of each attempted stage that ended `BLOCKED`; the last attempted stage's screenshot; and the Cleanup stage's screenshot, when the file has a Cleanup stage and it was attempted.
+- A stage `BLOCKED` without being attempted — its `- Blocked:` line gives a dependency (`depends on TC-NN`), missing Run data, or an unusable run tag — has no screenshot. It needs no image and is never a mismatch; for a dependency, review the stage it depends on instead.
 - A result `BLOCKED` before any stage (the orchestrator's dispatch fallback, or the runner's **Blocked before any TC** path) has no screenshots and needs none; it is never a `missing evidence` mismatch.
 
 The `warningsByTask` and `deep` rules apply to journeys unchanged.

@@ -423,3 +423,36 @@ describe("journeys: final review fixes", () => {
     assert.match(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8"), /it proposes them once/);
   });
 });
+
+describe("journeys: re-review residual fixes", () => {
+  const skill = (s) => text(join(PLUGIN, "skills", s, "SKILL.md"));
+  const agent = (a) => text(join(PLUGIN, "agents", `${a}.md`));
+
+  test("the journey question is asked once: an empty journeys array records a run with nothing written", () => {
+    const i = skill("init");
+    assert.match(i, /record `"journeys": \[\]`/);
+    assert.match(i, /Omit the key only when this phase is skipped because `\$\{user_config\.max_journeys\}` is `0`/);
+    assert.equal(i.includes("absent or empty when journeys are disabled or none were found"), false);
+    assert.match(skill("sync"), /key is still missing/);
+  });
+
+  test("unattempted journey stages need no vision evidence and Cleanup only counts when attempted", () => {
+    const c = agent("result-reviewer");
+    assert.match(c, /when the file has a Cleanup stage and it was attempted/);
+    assert.match(c, /missing Run data/);
+    for (const s of ["run", "run-all", "verify"]) assert.match(skill(s), /not attempted/, s);
+  });
+
+  test("user additions are never filtered by focusRoutes", () => {
+    assert.match(skill("init"), /omit `focusRoutes`/);
+    assert.match(agent("journey-author"), /never filtered by `focusRoutes`/);
+  });
+
+  test("the runner checks that runTagLower is runTag in lower case", () => {
+    assert.match(agent("qa-test-runner"), /`runTagLower` is not `runTag` in lower case/);
+  });
+
+  test("verify shows the max journeys setting", () => {
+    assert.match(skill("verify"), /\| Max user journeys \| `\$\{user_config\.max_journeys\}` \|/);
+  });
+});

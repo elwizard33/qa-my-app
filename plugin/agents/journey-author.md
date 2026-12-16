@@ -59,7 +59,7 @@ Rules:
 - A journey never edits or deletes a record it did not create.
 - Do not propose a journey that duplicates one in `existingJourneys`. Include each item of `userJourneys` if the app has the pages for it; if it does not, return it with `"why": "not possible: <reason>"` and an empty `routes`.
 - When `userJourneys` is supplied together with `existingJourneys`, propose only for the `userJourneys` items — the user has already chosen the rest.
-- When `focusRoutes` is present, propose only journeys that include at least one of those routes.
+- When `focusRoutes` is present, propose only journeys that include at least one of those routes. `userJourneys` items are never filtered by `focusRoutes`.
 
 ## Propose mode — output
 
