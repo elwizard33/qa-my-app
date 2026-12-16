@@ -27,6 +27,7 @@
   "agents": [
     "./agents/route-discoverer.md",
     "./agents/test-author.md",
+    "./agents/journey-author.md",
     "./agents/catalog-reconciler.md",
     "./agents/result-reviewer.md"
   ],
@@ -125,6 +126,14 @@
       "default": 6,
       "min": 1,
       "max": 20
+    },
+    "max_journeys": {
+      "type": "number",
+      "title": "Max user journeys",
+      "description": "Upper bound on multi-page user journeys the journey-author writes (create a record, find it, edit it, remove it). 0 disables journeys.",
+      "default": 8,
+      "min": 0,
+      "max": 30
     },
     "exclude_globs": {
       "type": "string",

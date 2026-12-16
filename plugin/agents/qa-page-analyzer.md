@@ -69,13 +69,13 @@ You are a page-analysis specialist. You drive a real browser to understand a sin
    - **A settled-page screenshot** saved as a PNG named after the route slug in the `QA-tests/.qa-catalog/analyses/` folder (for example "customers" for `/customers`). Run `mkdir -p QA-tests/.qa-catalog/analyses` first (Bash is allowed for that one command), then pass an **absolute** path — prefix your working directory — to the engine's screenshot tool: relative filenames resolve against the MCP server's own output dir, not the repo. The screenshot tool writes the file itself; do not use Write. This image is visual ground truth for `test-author` — its path travels in your output as `screenshot`. If the screenshot fails, report `"screenshot": null`.
 
 4. **Enumerate every interactive element**:
-   - **Forms**: For each `<form>` or form-like container — id/name/aria-label, each field (name, type, required, default value, placeholder, accept-attribute, min/max/pattern/maxlength), associated label, validation rules inferred from source + DOM, submit button(s). For every field, also suggest a `sampleValid` value (one that satisfies the rules) and a `sampleInvalid` value (one that trips a specific rule), so the test-author can write a real submission without guessing. Derive these from the field's actual constraints, not generic defaults.
+   - **Forms**: For each `<form>` or form-like container — id/name/aria-label, each field (name, type, required, default value, placeholder, accept-attribute, min/max/pattern/maxlength), associated label, validation rules inferred from source + DOM, submit button(s). For every field, also suggest a `sampleValid` value (one that satisfies the rules) and a `sampleInvalid` value (one that trips a specific rule), so the test-author can write a real submission without guessing. Derive these from the field's actual constraints, not generic defaults. Also record `submit.onSuccess`: the route the app goes to after a successful submit, read from the source (a router push or redirect), `"stays"` when it remains on the page, or `null` when you cannot tell.
    - **Standalone inputs / selects / textareas / checkboxes / radios / toggles** outside forms.
    - **Buttons**: every `<button>`, `<a role="button">`, icon button. Record label, aria-label, destructive flag (delete/remove/clear/destroy words), click target if obvious.
    - **Links**: every internal link (target route).
    - **Modals / dialogs**: open each (`role="dialog"`, `aria-modal`, common libs: Headless UI, Radix, Material, Bootstrap, shadcn/ui). Inventory inner elements recursively (one level deep is OK). Close it before opening the next.
    - **Tabs / accordions / dropdowns / menus**: open each panel and snapshot.
-   - **Tables / grids / lists**: column headers, sort controls, filter inputs, pagination controls, row action buttons, bulk-select.
+   - **Tables / grids / lists**: column headers, sort controls, filter inputs, pagination controls, row action buttons, bulk-select. Record `rowLink`: the route pattern a row opens when clicked (for example the list's `:id` route), or `null`.
    - **Toasts / notifications**: trigger one if a safe action exists (e.g. submit invalid form) and record its appearance.
 
 5. **Probe validation** (read-only safe):
@@ -110,14 +110,14 @@ Return only this JSON (no prose):
         "fields": [
           { "name": "query", "type": "text", "required": false, "label": "Query", "placeholder": "Name or email", "maxLength": 100, "validations": [], "sampleValid": "Acme", "sampleInvalid": "" }
         ],
-        "submit": { "label": "Search", "destructive": false }
+        "submit": { "label": "Search", "destructive": false, "onSuccess": "stays" }
       }
     ],
     "buttons":  [{ "label": "New customer", "destructive": false, "opens": "modal:customer-create" }],
     "links":    [{ "label": "Reports", "href": "/reports" }],
     "modals":   [{ "id": "customer-create", "title": "Create customer", "elements": {} }],
     "tabs":     [],
-    "tables":   [{ "id": "customer-grid", "columns": ["Name","Email","Status","Actions"], "sortable": true, "filterable": true, "pagination": true, "rowActions": ["Edit","Delete"] }]
+    "tables":   [{ "id": "customer-grid", "columns": ["Name","Email","Status","Actions"], "sortable": true, "filterable": true, "pagination": true, "rowActions": ["Edit","Delete"], "rowLink": "/customers/:id" }]
   },
   "flows": [
     "Search customers by name",

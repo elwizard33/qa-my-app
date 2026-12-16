@@ -188,3 +188,36 @@ describe("directory policy: assets and downloads", () => {
     assert.equal(/!\[/.test(readme), false, "no images in the plugin README");
   });
 });
+
+describe("journeys: agent wiring", () => {
+  const manifest = () => JSON.parse(text(join(PLUGIN, ".claude-plugin", "plugin.json")));
+
+  test("journey-author is a registered plugin agent with inherit model and no banned fields", () => {
+    assert.ok(manifest().agents.includes("./agents/journey-author.md"));
+    const fm = text(join(PLUGIN, "agents", "journey-author.md")).split("---")[1];
+    assert.match(fm, /^name: journey-author$/m);
+    assert.match(fm, /^model: inherit$/m);
+    assert.match(fm, /^effort: high$/m);
+    assert.match(fm, /^color: pink$/m);
+    assert.equal(/^(hooks|mcpServers|permissionMode):/m.test(fm), false);
+  });
+
+  test("browser agents stay out of the allowlist", () => {
+    const agents = manifest().agents.join(" ");
+    assert.equal(/qa-page-analyzer|qa-test-runner/.test(agents), false);
+  });
+
+  test("max_journeys setting exists with the agreed bounds", () => {
+    const o = manifest().userConfig.max_journeys;
+    assert.equal(o.type, "number");
+    assert.equal(o.default, 8);
+    assert.equal(o.min, 0);
+    assert.equal(o.max, 30);
+  });
+
+  test("the analyzer reports the two journey link hints", () => {
+    const a = text(join(PLUGIN, "agents", "qa-page-analyzer.md"));
+    assert.match(a, /"onSuccess"/);
+    assert.match(a, /"rowLink"/);
+  });
+});
