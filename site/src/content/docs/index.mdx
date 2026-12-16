@@ -21,7 +21,7 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 
 ## At a glance
 
-7 slash commands · 6 subagents · pluggable browser engine (Playwright default · Chrome DevTools) · 9 supported frameworks · 3 issue-tracker integrations (GitHub / Jira / Azure DevOps) · strict-validated by CI on every push · **zero test code to write**.
+7 slash commands · 7 subagents · pluggable browser engine (Playwright default · Chrome DevTools) · 9 supported frameworks · 3 issue-tracker integrations (GitHub / Jira / Azure DevOps) · strict-validated by CI on every push · **zero test code to write**.
 
 <CardGrid stagger>
   <Card title="Auto-discovers your stack" icon="magnifier">
@@ -32,6 +32,9 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
   </Card>
   <Card title="Runs at platform scale" icon="rocket">
     Parallel browser agents fan out across the whole app. A 30-route SPA full regression goes from ~40 minutes serial to ~7 minutes at `parallel_test_runners: 6`.
+  </Card>
+  <Card title="Follows user journeys" icon="puzzle">
+    Beyond single pages, multi-page journeys create a record, find it, edit it and remove it in one browser session, with run-tagged data that is cleaned up through the app's own delete.
   </Card>
   <Card title="Files real defects" icon="error">
     Hook up GitHub, Jira, or Azure DevOps via MCP and the runner files failures directly as issues / tickets / work items, with screenshots and reproduction steps attached.

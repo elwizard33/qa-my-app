@@ -13,6 +13,8 @@ Most "AI testing" tools re-derive *what to test* on every run — slow, non-dete
 
 The catalog is the engine room. You don't have to look at it — but it's why subsequent runs are fast, deterministic, and PR-reviewable.
 
+**Pages and goals.** Page tasks cover each page alone; [user journeys](/qa-my-app/guides/journeys/) cover what a person does across pages, in one browser session, with run-tagged data that the journey cleans up.
+
 **Inner loop vs. full suite.** `/qa-my-app:run-all` executes the whole catalog; `/qa-my-app:verify` is the change-scoped counterpart — it resolves what changed (this conversation + the uncommitted diff, a branch/PR range, or a connected ticket's acceptance criteria), re-authors only the affected tasks, and runs them, reporting pass/fail per acceptance criterion.
 
 ## Verification
@@ -32,6 +34,7 @@ QA My App persists a `QA-tests/` directory:
 - **`catalog.md`** — human-readable mirror sorted by route.
 - **`routes/<route-slug>.md`** — raw Page Analysis JSON per route (element inventory).
 - **`tasks/T<NN>-<route-slug>-<flow-slug>.md`** — one task per significant user flow, enforced template.
+- **`journeys/J<NN>-<slug>.md`** — one multi-page user journey per file; listed under the `journeys` key of `catalog.json`.
 - **`.qa-catalog/fingerprints.json`** — SHA-256 per cataloged source file. Drives drift detection.
 
 Because tasks are uniform in shape, the orchestrator can fan them out across N runners with zero coordination overhead.

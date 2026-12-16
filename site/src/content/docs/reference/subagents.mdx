@@ -1,6 +1,6 @@
 ---
 title: Subagents
-description: The six subagents and where each runs.
+description: The seven subagents and where each runs.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -10,7 +10,8 @@ import { Aside } from '@astrojs/starlight/components';
 | `qa-my-app:route-discoverer` | plugin | Static route discovery + rich metadata (auth, roles, guards, HTTP methods, dynamic params, layout chain, feature flags). | `Read, Grep, Glob, Bash` |
 | `qa-page-analyzer` | **project** | Browser-driving deep element inventory per route — forms, validators, buttons, modals, tables — plus a `sampleValid`/`sampleInvalid` value per field so authored submissions use realistic data. Each spawn starts its own browser process — true isolation, no shared state between parallel runs. | inherits all except `Write`, `Edit`, `MultiEdit`, and destructive Bash patterns |
 | `qa-my-app:test-author` | plugin | Pure markdown — converts page analysis into task files using the enforced template. Reads the route source directly for exact validation rules; happy paths fill every field and **submit for real**. Accepts ticket acceptance criteria and emits an `## Acceptance criteria` block. | `Read, Write, Edit, Glob` |
-| `qa-test-runner` | **project** | Browser-driving execution of one task → date-stamped `result.md` with embedded screenshots. **Fills and submits every form/dialog for real** and asserts the result; only destructive actions stay gated behind explicit task authorization. Designed for parallel fan-out, one isolated browser per runner. | inherits all except destructive Bash patterns |
+| `qa-test-runner` | **project** | Browser-driving execution of one task → date-stamped `result.md` with embedded screenshots. **Fills and submits every form/dialog for real** and asserts the result; only destructive actions stay gated behind explicit task authorization. In **Journey mode** it runs a journey's stages in one browser session, carries values between stages, edits or deletes only records it created, and runs the Cleanup stage on tagged records only. Designed for parallel fan-out, one isolated browser per runner. | inherits all except destructive Bash patterns |
+| `qa-my-app:journey-author` | plugin | Reads every page analysis, proposes multi-page [user journeys](/qa-my-app/guides/journeys/) and writes the confirmed ones to `QA-tests/journeys/J*.md`. Owns the journey template. `effort: high`, never drives a browser. | `Read, Write, Edit, Glob` |
 | `qa-my-app:catalog-reconciler` | plugin | Plans add/update/delete for `catalog.json` from the drift report. | `Read, Grep, Glob` |
 | `qa-my-app:result-reviewer` | plugin | Vision adjudicator — reads `result.md` claims, views the referenced screenshots, and returns a per-task `confirmed`/`mismatch` verdict. Owns the **Spot-check contract** that `run`/`run-all`/`verify` follow; those skills delegate to it when a batch's spot-check image set exceeds 12 images. | `Read, Glob` |
 

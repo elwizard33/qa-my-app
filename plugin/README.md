@@ -9,7 +9,7 @@ Run `/plugin marketplace add elwizard33/qa-my-app`, then `/plugin install qa-my-
 ## Commands
 
 - `/qa-my-app:init` — detect the framework, discover routes, analyze pages and write the task catalog.
-- `/qa-my-app:run-all` and `/qa-my-app:run <task>` — run tasks in a real browser and write a report.
+- `/qa-my-app:run-all` and `/qa-my-app:run <task>` — run tasks and user journeys in a real browser and write a report (for example `/qa-my-app:run J01`).
 - `/qa-my-app:verify` — test only what you just changed, or a ticket's acceptance criteria.
 - `/qa-my-app:sync` and `/qa-my-app:scan` — keep the catalog in step with your code.
 - `/qa-my-app:status` — catalog health, drift and the last run's results.
@@ -21,6 +21,10 @@ Run `/plugin marketplace add elwizard33/qa-my-app`, then `/plugin install qa-my-
 - Files under `QA-tests/` in your project: the catalog, tasks, results and screenshots.
 
 It ships no hooks and no remote servers, and sends nothing anywhere except to the dev server URL you test.
+
+## User journeys
+
+A journey follows one user goal across several pages in a single browser session, for example create a record, find it in the list, edit it and remove it. `/qa-my-app:init` proposes journeys and asks once before writing them to `QA-tests/journeys/`. Every record a run creates carries a run tag, and a journey's last stage deletes only tagged records through the app's own delete. Journeys never sign up or log in. Set the `max_journeys` setting to 0 to turn them off.
 
 ## Logged-in pages
 

@@ -7,7 +7,7 @@
 [![Validate plugin](https://github.com/elwizard33/qa-my-app/actions/workflows/validate.yml/badge.svg)](https://github.com/elwizard33/qa-my-app/actions/workflows/validate.yml)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-Plugin-blueviolet)](https://code.claude.com/docs/en/plugins)
 [![plugin validate --strict](https://img.shields.io/badge/plugin%20validate-strict-success)](https://code.claude.com/docs/en/plugins-reference)
-[![tests](https://img.shields.io/badge/tests-88%20passing-success)](tests/)
+[![tests](https://img.shields.io/badge/tests-131%20passing-success)](tests/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-2.0.0-blue)](CHANGELOG.md)
 
@@ -191,7 +191,7 @@ behaviours nothing tests yet.
 
 #### Also available
 
-46 automated behavioural tests for QA My App itself · change-scoped `/verify` ·
+131 automated behavioural tests for QA My App itself · change-scoped `/verify` ·
 per-role authentication · real form submissions with observable-result assertions ·
 GitHub / Jira / Azure DevOps acceptance-criteria verification · isolated browser
 agents · reduced Claude context overhead · pinned browser MCP versions for
@@ -222,7 +222,7 @@ This plugin is project-agnostic — no app-specific assumptions.
 
 - [Install](#install) · [Quickstart](#quickstart) · [What it can test](#what-it-can-test) · [When to use it](#when-to-use-qa-my-app)
 - [What `/qa-my-app:init` does](#what-happens-during-qa-my-appinit) · [Issue trackers](#connecting-issue-trackers-github--jira--azure-devops)
-- [Generated layout](#generated-layout-in-the-target-project) · [Architecture](#architecture) · [Subagents](#subagents) · [Frameworks](#supported-frameworks)
+- [User journeys](#user-journeys) · [Generated layout](#generated-layout-in-the-target-project) · [Architecture](#architecture) · [Subagents](#subagents) · [Frameworks](#supported-frameworks)
 - [Settings](#settings-userconfig) · [Auth](#authenticating-protected-routes) · [Browser engines](#browser-engines) · [Customization](#customization) · [Compliance](#claude-code-compliance-notes)
 - [Status](#status) · [Changelog](CHANGELOG.md) · [Audit log](docs/AUDIT.md) · [Architecture deep-dive](docs/ARCHITECTURE.md)
 
@@ -314,7 +314,7 @@ Every `/qa-my-app:run`, `/qa-my-app:run-all`, or `/qa-my-app:verify` invocation 
 - **Reviewable, replayable runs.** Every run lands in `QA-tests/results/runs/<UTC-timestamp>/` with a schema-rigid `result.md` per task, embedded screenshots, and an append-only `history.json`. Diff runs, find regressions by task id, ship a PR with the failing screenshots embedded.
 - **Live HTML dashboard, zero setup.** Every run also writes a self-contained `report.html` (auto-refresh while in flight, refresh disabled once complete). Double-click to open in a browser and watch the queue drain in real time — no server, no install, no dependencies.
 
-**At a glance:** 7 slash commands · 6 subagents · pluggable browser engine (Playwright default · Chrome DevTools) · 9 supported frameworks · 3 issue-tracker integrations · 88 behavioural tests on the plugin itself · strict-validated by CI on every push · zero test code to write.
+**At a glance:** 7 slash commands · 7 subagents · pluggable browser engine (Playwright default · Chrome DevTools) · 9 supported frameworks · 3 issue-tracker integrations · 131 behavioural tests on the plugin itself · strict-validated by CI on every push · zero test code to write.
 
 ### When to use QA My App
 
@@ -341,7 +341,8 @@ The init skill is the orchestrator. It runs in your main Claude Code session and
 | **2. Route discovery** | `qa-my-app:route-discoverer` (1×) | Walks the source tree, returns rich JSON per route: path, source file, requiresAuth, rolesAllowed, guards, httpMethods, dynamicParams, layoutChain, featureFlags. | tens of seconds |
 | **3. Per-page deep analysis** | `qa-page-analyzer` (× `parallel_agents`, project-level) | Each instance starts its own dedicated browser process (engine per `browser_engine`) — true isolation, no shared cookies / localStorage. Navigates one route, reads the source for validation rules, drives every form/modal/button/dialog/tab/table read-only, captures console + network. Returns a deep element-inventory JSON. | minutes — dominant cost |
 | **4. Task authoring** | `qa-my-app:test-author` (× `parallel_test_authors`) | Pure markdown. Converts each Page Analysis into one or more `QA-tests/tasks/T*.md` files using the enforced template (happy path + validation matrix + modal + button + edge cases). | tens of seconds |
-| **5. Catalog write** | main session | Writes `catalog.json` (with `stack` + `integrations` blocks), `catalog.md`, `routes/*.md`, `.qa-catalog/fingerprints.json`. | seconds |
+| **4.5. User journeys** | `qa-my-app:journey-author` (1×) + `AskUserQuestion` | Proposes multi-page journeys from all page analyses, asks once, writes `QA-tests/journeys/J*.md`. | about a minute |
+| **5. Catalog write** | main session | Writes `catalog.json` (with `stack`, `integrations` and `journeys` blocks), `catalog.md`, `routes/*.md`, `.qa-catalog/fingerprints.json`. | seconds |
 | **6. Summary receipt** | main session | Prints a **✓ checklist receipt** of everything created — framework + dev URL, routes discovered (protected / role-restricted), tasks authored, browser engine, catalog files, fingerprints recorded, issue trackers, saved logins — then points you at `/qa-my-app:run-all` and `/qa-my-app:status`. | seconds |
 
 > ⚠️ **The first run takes longer.** Phase 3 opens every discovered route in a real browser, one batch at a time (`parallel_agents` wide). For a typical 30-route SPA, expect **5–20 minutes** on first run depending on dev-server warm-up, network latency, auth-wall handling, and how much validation probing each page needs. **Subsequent runs are incremental:** `/qa-my-app:sync` only re-analyses routes whose source fingerprint changed.
@@ -379,6 +380,22 @@ Verify with `/mcp`. The catalog's `integrations` block records which trackers ar
 
 ---
 
+## User journeys
+
+Page tasks check each page on its own. A **journey** checks a goal that crosses pages: create a customer, find it in the list, open it, edit it, remove it. All stages run in **one browser session**, so each stage builds on the one before it, and a later stage reaches its page by clicking the way a user would. If the link between two pages is missing, the journey reports that as a defect instead of typing the URL.
+
+**How they are found.** At `/qa-my-app:init` (Phase 4.5) the `journey-author` agent reads every page analysis and proposes journeys, most valuable first, up to `max_journeys`. You are asked once: write all, change the list, or skip journeys. `/qa-my-app:scan` repeats this from scratch (old journeys go to the backup folder and numbering restarts at J01); `/qa-my-app:sync` rewrites journeys on rescanned routes, removes those whose route is gone, and proposes new ones only for new routes.
+
+**The file.** `QA-tests/journeys/J01-customer-lifecycle.md` has a header table (with `Kind | journey`), a **Run data** section with a fixed value for every field, and `### TC-NN` stages. Each stage names its route, what it **Depends on**, and optionally a **Carry forward** value (a URL, an id) that a later stage uses. A final **Cleanup** stage deletes what the journey created.
+
+**Run tags and cleanup.** Every record a run creates is named with a fixed-length run tag such as `QA-1216-142211-0071` (from `plugin/scripts/run-tag.mjs`), so later stages assert on that exact record. Cleanup always runs, even after a failure, and deletes only records carrying the tag, through the app's own delete. A journey never edits or deletes a record it did not create. When the app has no delete, the result lists the records under **Leftover data**; when a journey never reports back, the run summary lists it under **Possible leftover data** so you know where to look.
+
+**Running them.** `/qa-my-app:run J01` runs one. `/qa-my-app:run-all` runs in two waves: page tasks first, then journeys, so a page task can never delete a record a journey is using. Filters: `journeys`, `tasks`, or ids such as `T01,J02`. `/qa-my-app:verify` rewrites and runs the journeys a change touches. Dashboard rows carry a **Journey** badge.
+
+**Limits.** One role per journey. Journeys never sign up, log in or type a password: they start already signed in from a saved login, or anonymous, and logged-in journeys need the Playwright engine. A run holds at most 999 items. `max_journeys` caps how many are written; set it to `0` to turn journeys off.
+
+---
+
 ## Generated layout in the target project
 
 <details>
@@ -394,6 +411,8 @@ QA-tests/
 │   ├── T01-customers-list.md          # one task per significant flow
 │   ├── T02-customers-create.md
 │   └── ...
+├── journeys/
+│   └── J01-customer-lifecycle.md      # one multi-page user journey (catalog key: journeys)
 ├── results/
 │   ├── history.json                   # append-only run index
 │   ├── latest.json                    # pointer to most recent run
@@ -406,6 +425,8 @@ QA-tests/
 │           ├── task-queue.json        # live task index (run-all only — source of truth during the run)
 │           ├── report.html            # self-contained, auto-refreshing dashboard (open in a browser)
 │           ├── summary.md             # cross-task summary table (written at end of run)
+│           ├── J01-customer-lifecycle/    # journeys get a result folder like tasks
+│           │   └── result.md
 │           ├── T01-customers-list/
 │           │   ├── result.md          # per-task result with embedded screenshots
 │           │   ├── TC01-load.png
@@ -525,6 +546,7 @@ Bypass with `git commit --no-verify` (not recommended). Remove the guard by dele
 | `qa-page-analyzer` | **project** (installed by `/qa-my-app:init`) | Browser-driving deep element inventory per route. Each spawn starts its own `npx @playwright/mcp@0.0.78` process — true process isolation, no shared state between parallel runs. | inherits all except `Write`, `Edit`, `MultiEdit`, and destructive Bash patterns (`rm -rf *`, `git push *`, `git reset --hard *`, `npm publish *`) |
 | `qa-my-app:test-author` | plugin | Pure markdown — converts page analysis into task files using the enforced template. | `Read, Write, Edit, Glob` |
 | `qa-test-runner` | **project** (installed by `/qa-my-app:init`) | Browser-driving execution of one task → date-stamped `result.md` with embedded screenshots. Designed for parallel fan-out, one isolated browser per runner. | inherits all except destructive Bash patterns (`rm -rf *`, `git push *`, `git reset --hard *`, `git commit *`, `npm publish *`) |
+| `qa-my-app:journey-author` | plugin (effort high, pink) | Reads every page analysis, proposes multi-page user journeys and writes the confirmed ones to `QA-tests/journeys/J*.md`. Owns the journey template. Never drives a browser. | `Read, Write, Edit, Glob` |
 | `qa-my-app:catalog-reconciler` | plugin | Plans add/update/delete for `catalog.json` from the drift report. | `Read, Grep, Glob` |
 | `qa-my-app:result-reviewer` | plugin | Vision adjudicator — reads `result.md` claims and views the referenced screenshots, returning a per-task `confirmed`/`mismatch` verdict. Owns the canonical **Spot-check contract**; spawned by `run`/`run-all`/`verify` when a batch's spot-check image set exceeds 12 images. | `Read, Glob` |
 
@@ -573,6 +595,7 @@ All runtime knobs live in `plugin/.claude-plugin/plugin.json` and are editable v
 | `available_roles` | _empty_ | Multi-value list (`multiple: true`) of roles the app supports — cross-referenced against route guards. |
 | `task_depth` | `deep` | `deep` / `standard` / `smoke`. |
 | `max_tasks_per_route` | `6` | Upper bound the test-author enforces (1–20). |
+| `max_journeys` | `8` | Upper bound on multi-page user journeys the `journey-author` writes (0–30). `0` disables journeys. |
 | `exclude_globs` | _empty_ | Multi-value list (`multiple: true`) of globs to skip during route discovery (e.g. `**/storybook/**`, `**/__tests__/**`). |
 
 ---
@@ -641,6 +664,7 @@ QA My App is **browser-engine agnostic**. The two browser-driving agents talk to
 | Change task markdown template | [agents/test-author.md](plugin/agents/test-author.md) |
 | Change result.md schema | [agents/qa-test-runner.md](plugin/agents/qa-test-runner.md) (update [scripts/verify-result.mjs](plugin/scripts/verify-result.mjs) and [scripts/results-index.mjs](plugin/scripts/results-index.mjs) parsers to match) |
 | Add a framework | [scripts/detect-framework.mjs](plugin/scripts/detect-framework.mjs) + [agents/route-discoverer.md](plugin/agents/route-discoverer.md) |
+| Change what a journey looks like or how one is found | [agents/journey-author.md](plugin/agents/journey-author.md); how the runner executes one is **Journey mode** in [agents/qa-test-runner.md](plugin/agents/qa-test-runner.md); run tags come from [scripts/run-tag.mjs](plugin/scripts/run-tag.mjs) |
 | Change validation-probing depth | [agents/qa-page-analyzer.md](plugin/agents/qa-page-analyzer.md) |
 | Restyle the HTML run dashboard | [templates/report.html](plugin/templates/report.html) (consumed by [scripts/render-report.mjs](plugin/scripts/render-report.mjs)) |
 | Change parallel batch sizes | `/plugin` → `parallel_agents` / `parallel_test_authors` / `parallel_test_runners` |
@@ -657,7 +681,7 @@ The plugin is validated against the published Claude Code contract (manifest, sk
 - Self-marketplace: `.claude-plugin/marketplace.json` (its entry points at `./plugin`) follows the documented [marketplace schema](https://code.claude.com/docs/en/plugin-marketplaces) so the same repo is both the plugin source and a one-plugin catalog. Users install via `/plugin marketplace add elwizard33/qa-my-app` + `/plugin install qa-my-app@qa-my-app` — the canonical flow ([docs](https://code.claude.com/docs/en/discover-plugins)).
 - **Orchestration follows the canonical "parallel research" pattern** from the [sub-agents docs](https://code.claude.com/docs/en/sub-agents): main session = supervisor, focused subagents run in parallel and report results back. Agent teams ([docs](https://code.claude.com/docs/en/agent-teams)) were considered and rejected — they're flagged experimental, require an env-flag opt-in, and the split-pane mode needs tmux or iTerm2 ("isn’t supported in VS Code’s integrated terminal, Windows Terminal, or Ghostty"). For uniform, non-conversational work like "drive each route and write a result.md" the subagent fan-out gives the same parallelism at a fraction of the token cost and zero environmental dependencies.
 - All subagents use `model: inherit` — the user's session model is honored, never hardcoded.
-- Plugin-shipped subagents omit the banned frontmatter fields (`hooks`, `mcpServers`, `permissionMode`). The two browser-driving agents (`qa-page-analyzer`, `qa-test-runner`) declare inline `mcpServers` — a capability silently ignored on plugin agents per the [docs](https://code.claude.com/docs/en/sub-agents#scope-mcp-servers-to-a-subagent) — so they run at **project scope**. To stop them from *also* loading as broken plugin-namespaced duplicates (`qa-my-app:qa-page-analyzer` with no browser, wasting session context), `plugin.json` declares an explicit `agents` allowlist of only the four true plugin subagents (`route-discoverer`, `test-author`, `catalog-reconciler`, `result-reviewer`). The two browser agents ship in `plugin/agents/` purely as templates that `/qa-my-app:init` Phase 0 copies into `.claude/agents/`. Pointing the `agents` allowlist into the default `agents/` folder raises no `/doctor` warning per the [reference](https://code.claude.com/docs/en/plugins-reference#path-behavior-rules).
+- Plugin-shipped subagents omit the banned frontmatter fields (`hooks`, `mcpServers`, `permissionMode`). The two browser-driving agents (`qa-page-analyzer`, `qa-test-runner`) declare inline `mcpServers` — a capability silently ignored on plugin agents per the [docs](https://code.claude.com/docs/en/sub-agents#scope-mcp-servers-to-a-subagent) — so they run at **project scope**. To stop them from *also* loading as broken plugin-namespaced duplicates (`qa-my-app:qa-page-analyzer` with no browser, wasting session context), `plugin.json` declares an explicit `agents` allowlist of only the five true plugin subagents (`route-discoverer`, `test-author`, `journey-author`, `catalog-reconciler`, `result-reviewer`). The two browser agents ship in `plugin/agents/` purely as templates that `/qa-my-app:init` Phase 0 copies into `.claude/agents/`. Pointing the `agents` allowlist into the default `agents/` folder raises no `/doctor` warning per the [reference](https://code.claude.com/docs/en/plugins-reference#path-behavior-rules).
 - Invocation control is scoped to risk. The five skills that overwrite the catalog or spawn browser runs (`init`, `scan`, `sync`, `run`, `run-all`) set `disable-model-invocation: true` so Claude can't auto-trigger a destructive or costly operation; the read-only `status` and the change-scoped `verify` omit it so Claude can reach them from natural phrasing. Per the [skills docs](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill), that flag also removes a skill's description from context entirely — which is why the five manual-only skills carry **no** `when_to_use` block at all (trigger phrases there could never fire); only the two model-invocable skills (`status`, `verify`) declare one.
 - All workflow skills declare every spawned agent in `allowed-tools` — plugin-scope ids (`Agent(qa-my-app:route-discoverer)`, `Agent(qa-my-app:test-author)`, `Agent(qa-my-app:catalog-reconciler)`, `Agent(qa-my-app:result-reviewer)`) and project-scope ids (`Agent(qa-page-analyzer)`, `Agent(qa-test-runner)`).
 - **Every verdict is checked twice.** Mechanically by `plugin/scripts/verify-result.mjs` (schema, verdict consistency, screenshot count cross-checks — blocking `issues`; suspicious-verdict signals like `PASS with console errors` or byte-identical captures — non-blocking `warnings`), then visually: the runner inspects each screenshot as it captures it, and the skills' **vision spot-check** (canonical contract in [agents/result-reviewer.md](plugin/agents/result-reviewer.md)) compares the images to the claims in `result.md` — in-conversation for small batches, fanned out to `qa-my-app:result-reviewer` above 12 images. A mismatch flows through the same one-retry path as a schema failure.

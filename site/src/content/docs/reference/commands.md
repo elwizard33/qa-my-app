@@ -5,13 +5,13 @@ description: The /qa-my-app slash commands.
 
 | Command | What it does |
 |---|---|
-| `/qa-my-app:init` | First-time bootstrap. Detects the framework, discovers routes, analyzes every page in a browser, authors tasks, and writes the catalog. For `per-role` logins it writes a browser-agent pair per role and asks whether to capture missing saved logins before analysis. Ends with a ✓ checklist receipt. |
-| `/qa-my-app:status` | Read-only health + inventory snapshot: browser-agent install state, catalog framework/route/task counts, configured issue trackers, drift vs. source, and the last run's pass/fail/blocked totals. Also warns about v1 browser-agent files, browser agents that do not load a saved login, a leftover Browserbase block (rotate that key), and an invalid login map. |
-| `/qa-my-app:sync` | Incremental reconciler — only re-analyses routes whose source fingerprint changed since the last run. Its pre-check also reinstalls any missing browser agents, including the per-role ones — it is the recovery command. |
-| `/qa-my-app:scan` | Force a full rescan (backs up `tasks/` first). |
-| `/qa-my-app:run <id>` | Execute a single task end-to-end → `result.md` + screenshots. |
-| `/qa-my-app:run-all [filter]` | Execute many tasks in parallel, with verification + retry. |
-| `/qa-my-app:verify [scope]` | Test only what changed (or what a ticket asks for). Re-authors the affected tasks and runs them, reporting pass/fail **per acceptance criterion**. The fast inner-loop counterpart to `run-all`. |
+| `/qa-my-app:init` | First-time bootstrap. Detects the framework, discovers routes, analyzes every page in a browser, authors tasks, proposes multi-page [user journeys](/qa-my-app/guides/journeys/) (asking once) and writes the catalog. For `per-role` logins it writes a browser-agent pair per role and asks whether to capture missing saved logins before analysis. Ends with a ✓ checklist receipt. |
+| `/qa-my-app:status` | Read-only health + inventory snapshot: browser-agent install state, catalog framework/route/task/journey counts, configured issue trackers, drift vs. source, and the last run's pass/fail/blocked totals. Also warns about v1 browser-agent files, browser agents that do not load a saved login, a leftover Browserbase block (rotate that key), and an invalid login map. |
+| `/qa-my-app:sync` | Incremental reconciler — only re-analyses routes whose source fingerprint changed since the last run. Its pre-check also reinstalls any missing browser agents, including the per-role ones — it is the recovery command. Journeys on rescanned routes are rewritten, journeys whose route is gone are removed, and new routes can get new journeys within the remaining `max_journeys`. |
+| `/qa-my-app:scan` | Force a full rescan (backs up `tasks/` and `journeys/` first; journey numbering restarts at J01). |
+| `/qa-my-app:run <id>` | Execute a single task or journey (for example `J01`) end-to-end → `result.md` + screenshots. |
+| `/qa-my-app:run-all [filter]` | Execute many tasks and journeys in parallel, with verification + retry. Page tasks run first, journeys second. |
+| `/qa-my-app:verify [scope]` | Test only what changed (or what a ticket asks for). Re-authors the affected tasks, rewrites the journeys a change touches (it never proposes new ones), and runs them, reporting pass/fail **per acceptance criterion**. The fast inner-loop counterpart to `run-all`. |
 
 ## Who can invoke what
 
@@ -27,10 +27,15 @@ on its own to re-baseline your catalog or kick off a full regression.
 ```text
 /qa-my-app:run-all              # every task
 /qa-my-app:run-all T01,T03,T07  # subset by task id
-/qa-my-app:run-all /customers   # subset by route prefix
-/qa-my-app:run-all failed       # only tasks whose last result was FAIL/BLOCKED
-/qa-my-app:run-all changed      # only tasks whose route source is dirty
+/qa-my-app:run-all T01,J02      # tasks and journeys mixed
+/qa-my-app:run-all journeys     # every journey
+/qa-my-app:run-all tasks        # every page task, no journeys
+/qa-my-app:run-all /customers   # subset by route prefix (journeys that include the route too)
+/qa-my-app:run-all failed       # only items whose last result was FAIL/BLOCKED
+/qa-my-app:run-all changed      # only items whose route source is dirty
 ```
+
+A run is limited to 999 items; narrow the filter if you have more. The run summary adds a **Possible leftover data** section when a journey's cleanup may not have run. See [User journeys](/qa-my-app/guides/journeys/).
 
 ## `/qa-my-app:verify` scope
 
@@ -44,7 +49,7 @@ on its own to re-baseline your catalog or kick off a full regression.
 /qa-my-app:verify app/foo.tsx   # the route(s) a file backs
 ```
 
-`verify` maps changed source files onto the catalog (`scripts/change-scope.mjs`), re-authors only the affected tasks so they reflect the current page, then runs them. When a ticket is given and a Jira / GitHub / Azure DevOps MCP is connected, its acceptance criteria become checked assertions and the report says how many were verified.
+`verify` maps changed source files onto the catalog (`scripts/change-scope.mjs`), re-authors only the affected tasks and journeys (`affectedJourneys`) so they reflect the current page, then runs them. When `max_journeys` is `0`, journeys are skipped. When a ticket is given and a Jira / GitHub / Azure DevOps MCP is connected, its acceptance criteria become checked assertions and the report says how many were verified.
 
 Each `run`, `run-all`, and `verify` invocation writes a self-contained, auto-refreshing dashboard at `QA-tests/results/runs/<runId>/report.html`. Open it in a browser to watch the queue drain live.
 

@@ -40,3 +40,17 @@ test("versions agree at 2.0.0 and CI runs the directory profile", () => {
   assert.match(changelog, /## \[2\.0\.0\]/);
   assert.match(changelog, /### Migration/);
 });
+
+test("journeys are documented wherever users and contributors look", () => {
+  const read = (p) => readFileSync(join(ROOT, p), "utf8");
+  assert.match(read("CHANGELOG.md"), /journey-author/);
+  assert.match(read("CHANGELOG.md"), /run tag/i);
+  assert.match(read("README.md"), /User journeys/);
+  assert.match(read("README.md"), /max_journeys/);
+  assert.match(read("plugin/README.md"), /journey/i);
+  assert.match(read("AGENTS.md"), /journey-author/);
+  assert.match(read("AGENTS.md"), /pink/);
+  assert.match(read("docs/ARCHITECTURE.md"), /run-tag\.mjs/);
+  assert.ok(existsSync(join(ROOT, "site/src/content/docs/guides/journeys.md")));
+  assert.match(read("site/astro.config.mjs"), /guides\/journeys/);
+});

@@ -23,19 +23,21 @@ flowchart TD
 |---|---|---|
 | Skill | `/qa-my-app:init` | First-time bootstrap orchestrator; runs in the main session, fans work to subagents in phases. |
 | Skill | `/qa-my-app:sync` | Incremental reconciler — only re-analyses routes whose source fingerprint changed. |
-| Skill | `/qa-my-app:status` | Read-only health + inventory snapshot: browser-agent install state, catalog framework/route/task counts, configured issue trackers, drift vs. source, and the last run's pass/fail/blocked totals. |
+| Skill | `/qa-my-app:status` | Read-only health + inventory snapshot: browser-agent install state, catalog framework/route/task/journey counts, configured issue trackers, drift vs. source, and the last run's pass/fail/blocked totals. |
 | Skill | `/qa-my-app:scan` | Force full rescan (backs up `tasks/` first). |
 | Skill | `/qa-my-app:run` | Execute a single task end-to-end. |
 | Skill | `/qa-my-app:run-all` | Execute many tasks in parallel, supervisor loop with verification + retry. |
 | Skill | `/qa-my-app:verify` | Change/ticket-scoped inner loop: resolves scope from the conversation + uncommitted diff (default), a branch/PR range, a route, or a connected tracker's acceptance criteria; re-authors the affected tasks and runs them, reporting pass/fail per criterion. |
 | Subagent (plugin) | `qa-my-app:route-discoverer` | Walks the source tree, returns rich JSON per route. |
 | Subagent (plugin) | `qa-my-app:test-author` | Converts each Page Analysis JSON into one or more `T*.md` task files. |
+| Subagent (plugin) | `qa-my-app:journey-author` | Reads every page analysis, proposes multi-page user journeys and writes the confirmed ones to `QA-tests/journeys/J*.md`. |
 | Subagent (plugin) | `qa-my-app:catalog-reconciler` | Pure planner — turns a drift report into an add/update/delete plan. |
 | Subagent (**project**) | `qa-page-analyzer` | Drives one route in an isolated browser process. Installed to `.claude/agents/` by `init` Phase 0 because plugin-shipped agents can't declare inline `mcpServers`. |
 | Subagent (**project**) | `qa-test-runner` | Executes one task end-to-end → `result.md` + screenshots. Same project-scope reasoning as the analyzer. |
 | Script | `detect-framework.mjs` | Detects framework, languages, package manager, build tool, UI libs, validators, etc. |
 | Script | `catalog-diff.mjs` | Drift detector. Modes: `--json`, `--silent`, `--notify`, `--precommit` (for a user-installed git hook). |
-| Script | `change-scope.mjs` | Maps changed source files (working tree default; `--staged`, `--branch [base]`, `--files`) onto `catalog.routes[].sourceFile`/`layoutChain` → the routes + tasks `/qa-my-app:verify` should re-author and run. |
+| Script | `change-scope.mjs` | Maps changed source files (working tree default; `--staged`, `--branch [base]`, `--files`) onto `catalog.routes[].sourceFile`/`layoutChain` → the routes, tasks and journeys `/qa-my-app:verify` should re-author and run. |
+| Script | `run-tag.mjs` | Prints the fixed-length run tag (`QA-MMDD-HHMMSS-<seq3><attempt>`) for one dispatched item, so every record a run creates is findable and a journey's cleanup removes only its own. |
 | Script | `fingerprint.mjs` | SHA-256 each cataloged source file → `.qa-catalog/fingerprints.json`. |
 | Script | `verify-result.mjs` | Schema gate on `result.md` before the runner's output enters the run. |
 | Script | `results-index.mjs` | Maintains `history.json`, `latest.json`, and per-task pointers. |
@@ -48,7 +50,7 @@ flowchart TD
 
 Plugin-shipped subagents **cannot** declare inline `mcpServers` — the field is silently ignored ([docs](https://code.claude.com/docs/en/sub-agents#scope-mcp-servers-to-a-subagent)). To give each parallel spawn its own dedicated browser process (true OS-level isolation, no shared cookies/localStorage/auth state), the two browser-driving agents must live at **project scope**. `/qa-my-app:init` Phase 0 copies them from the plugin into `.claude/agents/`.
 
-Because they physically sit in the plugin's `agents/` directory, they would otherwise be auto-registered as plugin agents with `mcpServers` stripped (no browser, plus duplicate context cost). To prevent that, `plugin.json` declares an explicit `agents` allowlist containing **only** the four true plugin subagents.
+Because they physically sit in the plugin's `agents/` directory, they would otherwise be auto-registered as plugin agents with `mcpServers` stripped (no browser, plus duplicate context cost). To prevent that, `plugin.json` declares an explicit `agents` allowlist containing **only** the five true plugin subagents.
 
 ## Why the supervisor lives in the skill layer
 

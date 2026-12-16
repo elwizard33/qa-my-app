@@ -16,7 +16,8 @@ The init skill is the orchestrator. It runs in your main Claude Code session and
 | **2. Route discovery** | `qa-my-app:route-discoverer` (1×) | Walks the source tree, returns rich JSON per route: path, source file, requiresAuth, rolesAllowed, guards, httpMethods, dynamicParams, layoutChain, featureFlags. | tens of seconds |
 | **3. Per-page deep analysis** | `qa-page-analyzer` (× `parallel_agents`) | Each instance starts its own dedicated browser process — true isolation, no shared cookies/localStorage. Navigates one route, reads the source for validation rules, drives every form/modal/button/dialog/tab/table read-only, captures console + network. Returns a deep element-inventory JSON. | minutes — dominant cost |
 | **4. Task authoring** | `qa-my-app:test-author` (× `parallel_test_authors`) | Pure markdown. Converts each Page Analysis into one or more `QA-tests/tasks/T*.md` files using the enforced template. | tens of seconds |
-| **5. Catalog write** | main session | Writes `catalog.json` (with `stack` + `integrations`), `catalog.md`, `routes/*.md`, `.qa-catalog/fingerprints.json`. | seconds |
+| **4.5. User journeys** | `qa-my-app:journey-author` (1×) + `AskUserQuestion` | Proposes multi-page journeys from all page analyses, asks once, writes `QA-tests/journeys/J*.md`. | about a minute |
+| **5. Catalog write** | main session | Writes `catalog.json` (with `stack`, `integrations` and `journeys`), `catalog.md`, `routes/*.md`, `.qa-catalog/fingerprints.json`. | seconds |
 | **6. Summary receipt** | main session | Prints a **✓ checklist receipt** of everything created — framework + dev URL, routes discovered (protected / role-restricted), tasks authored, browser engine, catalog files, fingerprints recorded, issue trackers, saved logins — then points you at `/qa-my-app:run-all` and `/qa-my-app:status`. | seconds |
 
 <Aside type="caution" title="The first run takes longer">

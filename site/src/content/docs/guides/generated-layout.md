@@ -15,6 +15,8 @@ QA-tests/
 │   ├── T01-customers-list.md          # one task per significant flow
 │   ├── T02-customers-create.md
 │   └── ...
+├── journeys/
+│   └── J01-customer-lifecycle.md      # one multi-page user journey (catalog key: journeys)
 ├── results/
 │   ├── history.json                   # append-only run index
 │   ├── latest.json                    # pointer to most recent run
@@ -27,6 +29,8 @@ QA-tests/
 │           ├── task-queue.json        # live task index (run-all only)
 │           ├── report.html            # self-contained, auto-refreshing dashboard
 │           ├── summary.md             # cross-task summary table
+│           ├── J01-customer-lifecycle/    # journeys get a result folder like tasks
+│           │   └── result.md
 │           ├── T01-customers-list/
 │           │   ├── result.md          # per-task result with embedded screenshots
 │           │   ├── TC01-load.png
@@ -37,6 +41,10 @@ QA-tests/
     ├── fingerprints.json              # sha256 per analyzed source file
     └── backup-20251108-1530/          # created by /qa-my-app:scan before overwrite
 ```
+
+## Journey result additions
+
+A journey's `result.md` uses the task schema plus: a `| Kind | journey |` row, one `### TC-NN: <stage> — PASS|FAIL|BLOCKED` section per stage (including Cleanup), a **Carried values** table (Name and Value) for the values passed between stages, and a **Leftover data** list when anything the journey created remains. See [User journeys](/qa-my-app/guides/journeys/).
 
 ## Task file template
 

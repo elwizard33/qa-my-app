@@ -63,7 +63,7 @@ local filesystem and shell access. The plugin itself adds:
 ## Prompt-injection guarantees
 
 Plugin-shipped subagents (`route-discoverer`, `test-author`,
-`catalog-reconciler`) cannot declare `hooks`, `mcpServers`, or
+`journey-author`, `catalog-reconciler`, `result-reviewer`) cannot declare `hooks`, `mcpServers`, or
 `permissionMode` per the [Claude Code plugin
 spec](https://code.claude.com/docs/en/plugins-reference#agents). The two
 browser-driving agents (`qa-page-analyzer`, `qa-test-runner`) run at project

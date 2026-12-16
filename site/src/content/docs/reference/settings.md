@@ -21,6 +21,7 @@ All runtime knobs live in `plugin/.claude-plugin/plugin.json` and are editable v
 | `available_roles` | _empty_ | Multi-value list of roles the app supports — cross-referenced against route guards. |
 | `task_depth` | `deep` | `deep` / `standard` / `smoke`. |
 | `max_tasks_per_route` | `6` | Upper bound the test-author enforces (1–20). |
+| `max_journeys` | `8` | Upper bound on multi-page [user journeys](/qa-my-app/guides/journeys/) the `journey-author` writes (0–30). `0` disables journeys. |
 | `exclude_globs` | _empty_ | Multi-value list of globs to skip during route discovery (e.g. `**/storybook/**`, `**/__tests__/**`). |
 
 ## Parallelism knobs
