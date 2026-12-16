@@ -2,6 +2,10 @@
 
 QA My App turns Claude Code into a QA engineer for your web app. It reads your source to find every route, opens each page in a real browser, inventories every form, button, modal and role guard, writes deep test tasks, runs them in parallel browser agents, and checks every verdict against its own screenshots.
 
+## Install
+
+Run `/plugin marketplace add elwizard33/qa-my-app`, then `/plugin install qa-my-app@qa-my-app`, then `/qa-my-app:init` in your app's repository.
+
 ## Commands
 
 - `/qa-my-app:init` — detect the framework, discover routes, analyze pages and write the task catalog.

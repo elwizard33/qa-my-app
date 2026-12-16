@@ -52,3 +52,13 @@ test("rejects a non-PNG", () => {
   assert.throws(() => execFileSync("node", [TOOL, file], { stdio: "pipe" }));
   p.cleanup();
 });
+
+test("rejects a truncated PNG and leaves the file unchanged", () => {
+  const p = project();
+  const bytes = Buffer.concat([SIG, chunk("IHDR", Buffer.alloc(13))]);
+  bytes.writeUInt32BE(5000, 8);
+  const file = p.file("z.png", bytes);
+  assert.throws(() => execFileSync("node", [TOOL, file], { stdio: "pipe" }));
+  assert.ok(readFileSync(file).equals(bytes));
+  p.cleanup();
+});

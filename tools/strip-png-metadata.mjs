@@ -18,6 +18,10 @@ for (const file of process.argv.slice(2)) {
     const len = buf.readUInt32BE(i);
     const type = buf.toString("ascii", i + 4, i + 8);
     const end = i + 12 + len;
+    if (end > buf.length) {
+      console.error(`truncated PNG: ${file}`);
+      process.exit(1);
+    }
     if (KEEP.has(type)) parts.push(buf.subarray(i, end));
     else removed++;
     i = end;
