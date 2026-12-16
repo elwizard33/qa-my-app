@@ -47,14 +47,16 @@ local filesystem and shell access. The plugin itself adds:
 | Credentials | The plugin stores and handles none: no passwords, no API keys, no `sensitive` settings. Logged-in testing uses a Playwright storage-state file that you save yourself after logging in. |
 | `QA-tests/.qa-catalog/auth.local.json` (per-role login map) | **Gitignored** by `/qa-my-app:init`. Holds only role names and paths to saved storage-state files. `auth-resolve.mjs` is read-only: it checks that each file exists and never reads its contents. |
 | `QA-tests/.qa-catalog/state/<role>.json` (saved logins) | **Gitignored** by `/qa-my-app:init`. A saved login is a live session: never commit it, and rotate the session if one leaks. It is loaded by the browser agent's Playwright process (`--storage-state`); Claude never reads it. |
+| `.claude/agents/qa-*.md` (browser agents) | `/qa-my-app:status` reads these project files only to warn about outdated agents (v1 files, agents that do not load a saved login, a leftover Browserbase block). It never reads a storage-state file. |
 | `userConfig` (`dev_url`, `default_role`, `available_roles`, `auth_mode`, `auth_storage_state_path`, etc.) | Non-sensitive. Stored in `settings.json`. |
 
 ## Out of scope
 
 - Vulnerabilities in Claude Code itself — report to Anthropic at
   <https://docs.claude.com/en/docs/claude-code/security>.
-- Vulnerabilities in the bundled Playwright MCP — report upstream at
-  <https://github.com/microsoft/playwright-mcp/security>.
+- Vulnerabilities in the Playwright MCP or Chrome DevTools MCP the browser agents start (pinned versions) — report upstream at
+  <https://github.com/microsoft/playwright-mcp/security> (Playwright MCP) or
+  <https://github.com/ChromeDevTools/chrome-devtools-mcp> (Chrome DevTools MCP).
 - Vulnerabilities in defect-tracker MCPs the user connects (GitHub, Jira, Azure
   DevOps) — report to those projects.
 

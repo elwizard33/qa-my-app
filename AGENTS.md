@@ -67,6 +67,7 @@ With up to 12 parallel runners + 4 analyzers + 1 supervisor visible during `/qa-
 - **Adding a new framework adapter:** `plugin/scripts/detect-framework.mjs` (detection) + `plugin/agents/route-discoverer.md` (per-framework discovery rules).
 - **Adding a new userConfig field:** `plugin/.claude-plugin/plugin.json` `userConfig` block. If it's an array, use `multiple: true`.
 - **Adding a new skill:** create `plugin/skills/<name>/SKILL.md` with `description`, `allowed-tools`, optional `argument-hint`; never use inline shell — tell Claude which command to run. Add `disable-model-invocation: true` if it rewrites the catalog or drives a browser; otherwise omit it and add a `when_to_use` block with trigger phrases so Claude can find it.
+- **Changing how a browser agent is chosen or who it logs in as:** the "Pick the browser agent for each spawn" block — it is copied verbatim into `init`, `run`, `run-all`, `verify`, `scan` and `sync` and must stay byte-identical (`tests/directory-policy.test.mjs` enforces it); `plugin/scripts/lib/auth-map.mjs` resolves roles; `plugin/scripts/status.mjs` warns about outdated agent files.
 - **Changing how a result is judged:** the vision **Spot-check contract** lives in `plugin/agents/result-reviewer.md` — the run skills (`run`, `run-all`, `verify`) reference it, so update the contract there first, then the skill wiring. Deterministic precursors (count cross-checks, suspicious-verdict signals) live in `plugin/scripts/verify-result.mjs` as `issues` (blocking) vs `warnings` (non-blocking).
 
 ## Don'ts

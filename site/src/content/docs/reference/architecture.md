@@ -39,7 +39,7 @@ flowchart TD
 | Script | `fingerprint.mjs` | SHA-256 each cataloged source file → `.qa-catalog/fingerprints.json`. |
 | Script | `verify-result.mjs` | Schema gate on `result.md` before the runner's output enters the run. |
 | Script | `results-index.mjs` | Maintains `history.json`, `latest.json`, and per-task pointers. |
-| Script | `status.mjs` | Read-only inventory aggregator for `/qa-my-app:status`: browser-agent install state, route/task counts, integrations, last-run totals. Supports `--json`. |
+| Script | `status.mjs` | Read-only inventory aggregator for `/qa-my-app:status`: browser-agent install state, route/task counts, integrations, last-run totals, and warnings (v1 agent files, agents without a saved login, a leftover Browserbase block, an invalid login map). Supports `--json`. |
 | Script | `auth-resolve.mjs` | Read-only checker for the per-role login map. Reads the gitignored `QA-tests/.qa-catalog/auth.local.json`, reports per role whether its saved Playwright storage-state file exists and which browser-agent slug serves it (`--json`, `--role`, `--status`). Handles no secrets and never reads a saved login. |
 | Script | `render-report.mjs` | Renders the self-contained `report.html` dashboard from the live `task-queue.json`. |
 | MCP | `playwright` | Declared **inline** on the project-scope browser agents so each parallel spawn gets its own dedicated process. The plugin ships no `.mcp.json` — a session-level server would load browser tool descriptions into every main conversation for no benefit. |

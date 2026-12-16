@@ -4,6 +4,8 @@
 > record of what was intended versus what landed. Technical findings and audit
 > history live in [AUDIT.md](AUDIT.md) — this file is about *direction*.
 
+> **Since v2.0.0 the plugin ships no hooks** (directory policy for non-Verified organizations). Any stage below that relies on a hook must instead run on demand (a skill step or the user's own git pre-commit snippet). Plugin files now live under `plugin/` (`plugin/.claude-plugin/plugin.json`, `plugin/scripts/`, `plugin/agents/`, `plugin/skills/`).
+
 ---
 
 ## v1.1.0 — Change-Aware QA
@@ -84,7 +86,7 @@ to stop the pipeline.
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-#### Stage 1 — `scripts/change-significance.mjs` (new, pure stdlib)
+#### Stage 1 — `plugin/scripts/change-significance.mjs` (new, pure stdlib)
 
 Deterministic heuristics over the diff. No model call, so it's free and safe to run
 on every commit.
@@ -135,7 +137,7 @@ do with it.
 > missed prompt (recoverable via `sync`) and a false *positive* costs one cheap
 > model call — never a blocked commit or a spurious browser run.
 
-#### Stage 2 — `agents/coverage-auditor.md` (new subagent)
+#### Stage 2 — `plugin/agents/coverage-auditor.md` (new subagent)
 
 Plugin-scope (no browser, no `mcpServers`), `tools: Read, Grep, Glob`, `model: inherit`.
 
@@ -211,6 +213,8 @@ authoring step grows semantics `sync` shouldn't own.
 ---
 
 ### 5. Release checklist
+
+> **Historical.** v1.1.0 shipped (see [CHANGELOG.md](../CHANGELOG.md)); the steps below record how that release was cut. Paths are as they were then — the plugin now lives in `plugin/`.
 
 1. Land the reserved additional change.
 2. Bump `version` → `1.1.0` in **both** `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (keep in sync; the marketplace `plugins[0]` entry deliberately has no `version`).

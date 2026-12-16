@@ -5,9 +5,9 @@ description: The /qa-my-app slash commands.
 
 | Command | What it does |
 |---|---|
-| `/qa-my-app:init` | First-time bootstrap. Detects the framework, discovers routes, analyzes every page in a browser, authors tasks, writes the catalog, and installs the pre-commit guard. Ends with a ✓ checklist receipt. |
-| `/qa-my-app:status` | Read-only health + inventory snapshot: browser-agent install state, catalog framework/route/task counts, configured issue trackers, drift vs. source, and the last run's pass/fail/blocked totals. |
-| `/qa-my-app:sync` | Incremental reconciler — only re-analyses routes whose source fingerprint changed since the last run. |
+| `/qa-my-app:init` | First-time bootstrap. Detects the framework, discovers routes, analyzes every page in a browser, authors tasks, and writes the catalog. For `per-role` logins it writes a browser-agent pair per role and asks whether to capture missing saved logins before analysis. Ends with a ✓ checklist receipt. |
+| `/qa-my-app:status` | Read-only health + inventory snapshot: browser-agent install state, catalog framework/route/task counts, configured issue trackers, drift vs. source, and the last run's pass/fail/blocked totals. Also warns about v1 browser-agent files, browser agents that do not load a saved login, a leftover Browserbase block (rotate that key), and an invalid login map. |
+| `/qa-my-app:sync` | Incremental reconciler — only re-analyses routes whose source fingerprint changed since the last run. Its pre-check also reinstalls any missing browser agents, including the per-role ones — it is the recovery command. |
 | `/qa-my-app:scan` | Force a full rescan (backs up `tasks/` first). |
 | `/qa-my-app:run <id>` | Execute a single task end-to-end → `result.md` + screenshots. |
 | `/qa-my-app:run-all [filter]` | Execute many tasks in parallel, with verification + retry. |

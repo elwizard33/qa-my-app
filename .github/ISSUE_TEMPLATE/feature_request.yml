@@ -1,5 +1,5 @@
 name: Feature request
-description: Propose a new skill, agent, hook, framework adapter, or integration.
+description: Propose a new skill, agent, framework adapter, or integration.
 labels: ["enhancement", "needs-triage"]
 body:
   - type: markdown
@@ -17,7 +17,7 @@ body:
     id: proposal
     attributes:
       label: Proposed solution
-      description: What should qa-my-app do? Concrete shape — new skill name, new agent, new userConfig field, new hook event, etc.
+      description: What should qa-my-app do? Concrete shape — new skill name, new agent, new userConfig field, etc.
     validations:
       required: true
   - type: textarea

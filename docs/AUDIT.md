@@ -111,8 +111,12 @@
 | [F-098](#pass-10) | 🟡 Medium | images + docs | Referenced images, C2PA metadata read as `curl`, `npx -y` text (`UNREAD_ASSET_REFERENCED`, `RUNTIME_FETCH_EXEC`) | ✅ Fixed (Pass 10) — plugin moved to `plugin/`, metadata stripped | Pass 10 |
 | [F-099](#pass-10) | 🟡 Medium | `scripts/*.mjs`, `install-precommit.sh` | `#!` files and a `.sh` file reported refused for non-Verified orgs elsewhere (`LOCAL_CODE_FILE_TYPE`) | ✅ Fixed (Pass 10) | Pass 10 |
 | [F-100](#pass-10) | 🟢 Low | `allowed-tools` | `Bash(...)` grants reported refused elsewhere (`LOCAL_CODE_TOOL_GRANT`); kept pending the portal's Validate | ⏳ Pending portal check | Pass 10 |
+| [F-101](#pass-10) | 🟠 High | `status.mjs`, skills' recovery advice | Recovery advice pointed at `/qa-my-app:init`, which refuses once `QA-tests/` exists; now points at `/qa-my-app:sync` (its pre-check reinstalls missing base and per-role agents) | ✅ Fixed (Pass 10) | Pass 10 |
+| [F-102](#pass-10) | 🟠 High | per-role dispatch in the run skills | Per-role agents could be spawned for a missing or colliding login; now a verified BLOCKED `result.md` with `DEF-no-login-state-<slug>` / `DEF-missing-role-agent-<slug>` and no browser | ✅ Fixed (Pass 10) | Pass 10 |
+| [F-103](#pass-10) | 🟠 High | chrome-devtools advice | Logged-in testing was suggested on an engine that cannot load a saved login; now every non-anonymous task is BLOCKED with `DEF-needs-playwright-<slug>` | ✅ Fixed (Pass 10) | Pass 10 |
+| [F-104](#pass-10) | 🟠 High | dispatch + `status.mjs` login detection | `loginState` trusted settings over the agent file; dispatch and status now check the agent's frontmatter `args:` for `--storage-state` | ✅ Fixed (Pass 10) | Pass 10 |
 
-**Counts:** 100 findings tracked · 60 fixed · 37 verified compliant / OK by design · 1 deferred (F-063) · 2 pending empirical check (F-093, F-100).
+**Counts:** 104 findings tracked · 64 fixed · 37 verified compliant / OK by design · 1 deferred (F-063) · 2 pending empirical check (F-093, F-100).
 
 ---
 
@@ -123,6 +127,8 @@
 **Research basis.** code.claude.com plugins reference, MCP, sub-agents, skills and permissions pages; claude.com pre-submission checklist and submit pages; Playwright MCP and Browserbase docs; other plugins' public directory-remediation PRs. A local test showed a plugin MCP server whose URL comes from an empty `userConfig` value reports "Failed to connect — URL is unset or invalid" to every user, which ruled out keeping Browserbase through a plugin `.mcp.json`. `claude plugin validate --profile directory` runs a subset of the directory checks locally; it does not cover the hook, inline-shell or credential rules.
 
 **Changes.** F-094 to F-100 above. The plugin moved to `plugin/` (the directory scans only the submitted folder); hooks, the pre-commit installer, stagehand and password logins were removed; logged-in testing now uses per-role browser agents whose Playwright process loads a saved `--storage-state` file; `tests/directory-policy.test.mjs` enforces the invariants. Released as 2.0.0.
+
+**Final whole-branch review.** The review of the finished branch found and fixed four Important issues (F-101 to F-104): (1) recovery advice pointed at an `init` that refuses once `QA-tests/` exists, so it now points at `/qa-my-app:sync`, whose pre-check always reinstalls the missing base and per-role agents (`init` only for a project without `QA-tests/`); (2) per-role agents were spawned for missing or colliding logins, so dispatch now writes a verified BLOCKED `result.md` (`DEF-no-login-state-<slug>`, `DEF-missing-role-agent-<slug>`) and starts no browser; (3) the chrome-devtools advice now reports every non-anonymous task BLOCKED with `DEF-needs-playwright-<slug>`; (4) `loginState` trusted the settings over the agent file, so dispatch and `/qa-my-app:status` now check the agent frontmatter `args:` for `--storage-state`. It also fixed the Atlassian MCP command to the v2 endpoint (v1 is retired 2027-03-01), the screenshot instructions to keep the `.png` extension, and `verify-result.mjs` to reject truncated PNGs.
 
 ## Pass 9 — 2026-10-30 — vision verification: make the evidence prove the verdict
 

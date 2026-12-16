@@ -10,6 +10,13 @@ All notable changes to this plugin are documented here. The format follows
 
 Reworked to pass the Claude plugin directory policy for non-Verified organizations (v1.1.3 was refused on 2026-12-09). See docs/AUDIT.md Pass 10.
 
+### Added
+- **`tests/directory-policy.test.mjs`** guard: fails if `plugin/` ever ships hooks, inline shell, `#!` or `.sh` files, remote MCP servers or credential handling, and checks that the "Pick the browser agent for each spawn" block is byte-identical in `init`, `run`, `run-all`, `verify`, `scan` and `sync`.
+- **Role-dispatch rules that never spawn a browser for a missing, colliding or outdated login.** The orchestrator writes a verified BLOCKED `result.md` instead, with a defect id: `DEF-no-login-state-<slug>`, `DEF-missing-role-agent-<slug>`, `DEF-needs-playwright-<slug>`; the runner itself records `DEF-session-expired-<role>` when a saved login has expired. Route analysis falls back to an anonymous `qa-page-analyzer` with an `authNote`.
+- **`/qa-my-app:status` warnings** for v1 browser-agent files, agents that do not load a saved login, a leftover Browserbase block, and an invalid login map.
+- **`/qa-my-app:init` asks** (`AskUserQuestion`) whether to capture missing saved logins before analysis starts or to continue with those roles analyzed anonymously.
+- **`plugin/README.md`** and the dev tool `tools/strip-png-metadata.mjs`.
+
 ### Removed
 - **All hooks.** The SessionStart and PostToolUse drift checks and the Browserbase key hook are gone. Drift is reported on demand by `/qa-my-app:status` and `/qa-my-app:sync`.
 - **The pre-commit installer** (`scripts/install-precommit.sh`). A copy-paste snippet is in the README.
@@ -18,9 +25,16 @@ Reworked to pass the Claude plugin directory policy for non-Verified organizatio
 
 ### Changed
 - **The plugin now lives in `plugin/`.** The marketplace entry points there; docs, site and tests stay at the repo root.
-- **Logged-in testing uses saved logins only.** Each protected role maps to a Playwright storage-state file you save after logging in yourself. `/qa-my-app:init` writes a `qa-page-analyzer-<role>` / `qa-test-runner-<role>` pair per role whose Playwright process loads that file with `--storage-state`. Claude never reads it, and httpOnly session cookies now work.
+- **Logged-in testing uses saved logins only.** Each protected role maps to a Playwright storage-state file you save after logging in yourself. In `per-role` mode `/qa-my-app:init` writes a `qa-page-analyzer-<slug>` / `qa-test-runner-<slug>` pair per role (the slug is the role name lowercased, other characters replaced by `-`) whose Playwright process loads that file with `--storage-state`; in `storage-state` mode the base agents get `--isolated --storage-state <auth_storage_state_path>`. Claude never reads the file, and httpOnly session cookies now work. Playwright only: on `chrome-devtools` every non-anonymous task is reported BLOCKED.
 - **Skills gather context through normal tool calls** instead of inline shell lines.
 - Bundled scripts no longer start with a `#!` line; they are always run with `node`.
+
+### Fixed
+- Screenshot instructions keep the `.png` extension.
+- The Jira MCP command uses Atlassian's v2 endpoint (`https://mcp.atlassian.com/v2/mcp`); v1 is retired on 2027-03-01.
+- `auth-resolve.mjs` rejects non-object role entries, and `status` surfaces an invalid login map.
+- `verify-result.mjs` rejects truncated PNGs.
+- The `--plugin-dir` docs point at `plugin/`.
 
 ### Migration
 1. Update the plugin, delete every old browser agent file (`.claude/agents/qa-page-analyzer*.md` and `qa-test-runner*.md`), then run `/qa-my-app:sync` — its pre-check reinstalls the base and per-role agents (use `/qa-my-app:init` only in a project without `QA-tests/` yet). `/qa-my-app:status` flags any v1 agent file you missed.
@@ -29,7 +43,7 @@ Reworked to pass the Claude plugin directory policy for non-Verified organizatio
 4. If you used stagehand: delete any agent file containing a `browserbase` block and **rotate your Browserbase API key** — v1.1.3 may have written it into a committed file.
 5. For each protected role, log in to your app yourself and save the browser's storage state (https://playwright.dev/docs/auth) to `QA-tests/.qa-catalog/state/<role>.json`. In `auth.local.json`, replace each role's `username`/`password` with `{ "authMode": "storage-state", "storageStatePath": "QA-tests/.qa-catalog/state/<role>.json" }`. Paths now resolve from the project root, not from `QA-tests/`.
 6. Remove `QA_CRED_*` variables from your shell and CI; they are no longer read.
-7. Login-page "valid credentials" cases now report BLOCKED, as do protected pages on the chrome-devtools engine.
+7. Login-page "valid credentials" cases now report BLOCKED. On the chrome-devtools engine every non-anonymous task is reported BLOCKED with `DEF-needs-playwright-<slug>` — switch `browser_engine` to `playwright` for logged-in testing.
 
 ## [1.1.3] — 2026-11-04
 

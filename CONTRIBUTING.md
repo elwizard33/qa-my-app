@@ -159,8 +159,8 @@ plus plugins from partners and other authors. There is
 the self-serve routes are A (this repo) and B (the directory).
 
 > Platform support is **Claude Code only**. Cowork supports hooks, subagents, and
-> local MCP servers, but every skill here shells out to `Bash(node *)` — and four
-> to `Bash(git *)` — against a git checkout with a dev server on localhost, which
+> local MCP servers, but every skill here runs scoped `node` helper scripts — and some
+> `git` subcommands — against a git checkout with a dev server on localhost, which
 > is not Cowork's surface.
 
 ## Testing

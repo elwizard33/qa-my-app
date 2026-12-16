@@ -10,7 +10,7 @@ patches are slow to review and hard to revert.
 ## Type of change
 
 - [ ] Bug fix
-- [ ] New feature (skill, agent, script, hook)
+- [ ] New feature (skill, agent, script)
 - [ ] Docs only
 - [ ] Refactor / internal cleanup
 - [ ] Breaking change
@@ -22,6 +22,8 @@ patches are slow to review and hard to revert.
 - [ ] Behaviour change is covered by a test under `tests/`
 - [ ] [CHANGELOG.md](../CHANGELOG.md) updated under `[Unreleased]`
 - [ ] Docs updated — README, `site/src/content/docs/`, and `docs/ARCHITECTURE.md` as applicable
+
+- [ ] No hooks, inline shell, `#!`/`.sh` files or credential handling in `plugin/` (`tests/directory-policy.test.mjs` passes)
 
 ## If this touches a subagent
 

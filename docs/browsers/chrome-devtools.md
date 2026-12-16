@@ -17,6 +17,10 @@ network/console inspection with source-mapped stack traces.
 > Chrome for Testing. Other Chromium browsers may work but are unsupported. For
 > Firefox/WebKit coverage, use the [Playwright](playwright.md) engine.
 
+## Limits
+
+This engine is for anonymous testing only. Saved logins load through Playwright's `--storage-state`, so on `chrome-devtools` every non-anonymous task is reported BLOCKED with `DEF-needs-playwright-<slug>` and its route is analyzed anonymously. Use the Playwright engine for logged-in testing.
+
 ## Configuration
 
 `/qa-my-app:init` writes this `mcpServers` block into each project-level browser

@@ -12,7 +12,7 @@ The engine is selected with the `browser_engine` setting in `/plugin`
 Phase 0 writes the matching `mcpServers` block into `.claude/agents/` when it
 installs the two browser agents. If you change `browser_engine` later, delete the browser agent files in
 `.claude/agents/` and run `/qa-my-app:sync` (or `/qa-my-app:init` in a project without `QA-tests/` yet; or edit the `mcpServers:` block in your project's
-`.claude/agents/qa-page-analyzer.md` and `qa-test-runner.md` by hand and commit).
+`.claude/agents/qa-page-analyzer.md` and `qa-test-runner.md` by hand and commit). Saved-login testing needs the Playwright engine: on `chrome-devtools` every non-anonymous task is reported BLOCKED with `DEF-needs-playwright-<slug>`.
 
 ## Supported engines
 

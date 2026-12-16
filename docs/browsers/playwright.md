@@ -47,5 +47,5 @@ call is needed (or exposed); navigate directly.
 
 ## Notes
 
-- Logged-in testing: the `storage-state` and `per-role` auth modes pass a saved Playwright login to the browser process with `--storage-state <file>`; `/qa-my-app:init` writes that flag into the agent's `args:` (one agent pair per role for `per-role`). The browser loads the file itself — Claude never reads it. httpOnly session cookies work. See the authentication guide. Expired sessions report BLOCKED.
+- Logged-in testing: the `storage-state` and `per-role` auth modes pass a saved Playwright login to the browser process with `--storage-state <file>`; `/qa-my-app:init` writes that flag into the agent's `args:` (one agent pair per role slug for `per-role`; `/qa-my-app:sync` reinstalls any that are missing). The browser loads the file itself — Claude never reads it. httpOnly session cookies work. See the authentication guide. Expired sessions report BLOCKED (`DEF-session-expired-<role>`); a missing, colliding or outdated login is BLOCKED before any browser starts (`DEF-no-login-state-<slug>`, `DEF-missing-role-agent-<slug>`).
 - No account, API key, or network egress to third-party services.

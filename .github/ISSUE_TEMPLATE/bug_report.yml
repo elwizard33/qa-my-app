@@ -1,5 +1,5 @@
 name: Bug report
-description: Something is broken in the qa-my-app plugin (skill, agent, hook, validation, install).
+description: Something is broken in the qa-my-app plugin (skill, agent, script, validation, install).
 labels: ["bug", "needs-triage"]
 body:
   - type: markdown
@@ -37,7 +37,7 @@ body:
     id: framework
     attributes:
       label: Framework under test
-      description: Output of `node scripts/detect-framework.mjs` from the affected project.
+      description: Output of `node <plugin folder>/scripts/detect-framework.mjs` from the affected project.
       placeholder: "e.g. next-app-dir, sveltekit, remix"
     validations:
       required: true
@@ -52,8 +52,10 @@ body:
         - "/qa-my-app:sync"
         - "/qa-my-app:run"
         - "/qa-my-app:run-all"
-        - SessionStart hook
-        - PostToolUse hook
+        - "/qa-my-app:status"
+        - "/qa-my-app:verify"
+        - Drift detection (catalog-diff)
+        - Saved logins / per-role agents
         - Plugin install / validation
         - Other (describe below)
     validations:
