@@ -97,7 +97,7 @@ Interpret `$ARGUMENTS`:
 
 If scope resolution yields **no routes**, say so plainly and stop (offer `/qa-my-app:run-all` for a full run). If `change-scope.mjs` reports `unmatched` files that look like UI source, mention them — they may be new routes the catalog hasn't seen, in which case suggest `/qa-my-app:sync` first.
 
-Print the resolved scope back to the user before doing work: the routes, their existing tasks, and (if any) the acceptance criteria. Also list the journeys in scope: `affectedJourneys` from `change-scope.mjs`, plus any journey whose `routes` include a route you added from the conversation or the ticket.
+Print the resolved scope back to the user before doing work: the routes, their existing tasks, and (if any) the acceptance criteria. Also list the journeys in scope (when `${user_config.max_journeys}` is `0`, journeys are disabled: list none and collect only task ids): `affectedJourneys` from `change-scope.mjs`, plus any journey whose `routes` include a route you added from the conversation or the ticket.
 
 ### Phase 1 — Refresh the affected tasks
 
@@ -115,11 +115,11 @@ For each affected route, the underlying page may have changed, so re-derive its 
 
 3. **Journeys in scope** (skip when there are none or `${user_config.max_journeys}` is `0`): spawn `qa-my-app:journey-author` once with `"mode": "write"`, the catalog, every `QA-tests/routes/*.md` analysis, an empty `"journeys"` list, `"rewrite"` set to the in-scope journey ids, and the same `acceptanceCriteria` / `changedSummary` you gave `test-author`. Update their catalog entries with what it returns. It may return `{ "slug", "skipped": "<reason>" }` for a journey: do not run that journey, tell the user the reason, and leave its catalog entry unchanged. Verify **never proposes new journeys** and never asks the journey question — new journeys come from `/qa-my-app:init`, `/qa-my-app:scan` and `/qa-my-app:sync`.
 
-Collect the final list of task ids and journey ids to run.
+Collect the final list of task ids and journey ids to run (when `${user_config.max_journeys}` is `0`, only task ids: no journey rewrite, no journey run).
 
 ### Phase 2 — Run them
 
-Reuse the `/qa-my-app:run-all` dispatch/verify loop, scoped to just the collected task ids:
+Reuse the `/qa-my-app:run-all` dispatch/verify loop, scoped to just the collected task and journey ids:
 
 1. `runId = <UTC ISO-8601, ':' → '-'>`; `runRoot = QA-tests/results/runs/<runId>`. Create it and one subfolder per task.
 2. Write `<runRoot>/run.json` (include `"filter": "<resolved scope>"` and, if present, `"acceptanceCriteria": [...]`).
@@ -142,7 +142,7 @@ Print a compact console summary led by the **verdict against the change/ticket**
 QA verify  <runId>
   scope:    <conversation+working tree | branch vs main | PROJ-123 | /route>
   routes:   <list>
-  tasks:    <N>   pass: <X>   fail: <Y>   blocked: <Z>
+  tasks:    <N>   journeys: <J>   pass: <X>   fail: <Y>   blocked: <Z>
   criteria: <P/Q acceptance criteria verified>   (omit if none)
   report:   QA-tests/results/runs/<runId>/report.html   ← open in a browser
   defects:  <DEF-* ids, or "none">

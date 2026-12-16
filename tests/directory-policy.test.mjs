@@ -347,4 +347,17 @@ describe("journeys: running skills", () => {
   test("the dispatch block covers journeys", () => {
     assert.match(skill("run"), /For a task or journey: its `Required role` field/);
   });
+
+  test("run-all loop is wave-aware and caps the work list", () => {
+    assert.match(skill("run-all"), /empty Wave 1 counts as finished/);
+    assert.match(skill("run-all"), /more than 999 items/);
+  });
+
+  test("verify disables journeys when max_journeys is 0", () => {
+    assert.match(skill("verify"), /max_journeys.*`0`[\s\S]{0,200}only task ids/);
+  });
+
+  test("run retry uses a fresh run tag", () => {
+    assert.match(skill("run"), /previousRunTags.*attempt-1 tag/s);
+  });
 });

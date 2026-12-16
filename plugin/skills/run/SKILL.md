@@ -1,6 +1,6 @@
 ---
 description: Execute a single QA task or user journey end-to-end via the qa-test-runner subagent (project-level, installed by /qa-my-app:init). Writes a date-stamped result.md with per-TC pass/fail, embedded screenshots, console errors, and network failures, verifies it mechanically (verify-result.mjs) and against its screenshot evidence (vision spot-check), then appends to QA-tests/results/history.json. Argument is the task or journey id (e.g. T03, T03-customers-create, or J01).
-argument-hint: <task-id>
+argument-hint: <task-or-journey-id>
 disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
 ---
@@ -23,7 +23,7 @@ allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/s
 
 ## Instructions
 
-Locate the task file matching `$ARGUMENTS`. If none found, list available task ids and stop.
+Locate the task file matching `$ARGUMENTS`. If none found, list available task and journey ids and stop.
 
 ### Phase 1 — Prepare run directory
 1. Generate `runId` as a UTC ISO-8601 timestamp with `:` replaced by `-` (example: `2026-05-28T14-22-11Z`).
@@ -122,9 +122,9 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runDir>"
 ```
 Trust its `valid` / `issues` — do not re-validate the schema yourself — and hold on to its `warnings` array; it decides how deep the vision review goes below.
 
-**Vision spot-check.** Apply the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md): for this single task, `Read` every screenshot referenced by a FAIL/BLOCKED TC; for a PASS, its last embedded screenshot — plus the first one when the gate returned `warnings` — and check each image against the claim in `result.md` (toast text, new row, error banner, correct route — never a blank/loader/login-wall frame unless the task expects one). A single-task image set is always small: review it directly here, do not spawn `qa-my-app:result-reviewer` for one task.
+**Vision spot-check.** Apply the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md): for this single task, `Read` every screenshot referenced by a FAIL/BLOCKED TC; for a PASS, its last embedded screenshot — plus the first one when the gate returned `warnings` — and check each image against the claim in `result.md` (toast text, new row, error banner, correct route — never a blank/loader/login-wall frame unless the task expects one). For a journey, the image set is every FAIL/BLOCKED stage's screenshot, the last stage's, and the Cleanup stage's. A single-item image set is always small: review it directly here, do not spawn `qa-my-app:result-reviewer` for one task.
 
-**One retry.** If the gate is invalid **or** the vision check reports a `mismatch`: re-dispatch the same runner once with the same payload (attempt 2), then re-run the gate and the spot-check. If it fails again, stop retrying — continue to Phase 4 so history and the dashboard still record what happened, and lead Phase 5's summary with the verification/vision failure instead of the runner's claimed verdict. If a journey's attempts both end without a valid result, tell the user that records tagged with those run tags may remain in the app, and list the tags.
+**One retry.** If the gate is invalid **or** the vision check reports a `mismatch`: re-dispatch the same runner once with the same payload except `runTag`/`runTagLower` (the attempt-2 tag from `run-tag.mjs`) and `previousRunTags` (the attempt-1 tag) (attempt 2), then re-run the gate and the spot-check. If it fails again, stop retrying — continue to Phase 4 so history and the dashboard still record what happened, and lead Phase 5's summary with the verification/vision failure instead of the runner's claimed verdict. If a journey's attempts both end without a valid result, tell the user that records tagged with those run tags may remain in the app, and list the tags.
 
 ### Phase 4 — Append to the run history + render dashboard
 Run, in order:

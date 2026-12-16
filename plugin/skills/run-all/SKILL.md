@@ -59,7 +59,7 @@ Default every route to **checked**. The Journeys row is checked by default too; 
 
 Build the **work list** `tasks = [{ taskId, taskFile, route, kind, seq, status: "pending", attempt: 0, runTags: [] }]`, page tasks first and journeys after them; `seq` is the item's 1-based position in this list (it never changes during the run).
 
-If the work list is empty, stop and tell the user nothing matched.
+If the work list is empty, stop and tell the user nothing matched. If it has more than 999 items, stop and ask the user to narrow the filter (run tags support at most 999 items per run).
 
 **Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from `auth-resolve.mjs`; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
 1. **Role.** For a task or journey: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
@@ -174,7 +174,7 @@ Within a wave, hold at most `${user_config.parallel_test_runners}` runners in fl
 
 Repeat:
 
-1. **Pick work.** Re-read `task-queue.json`. Collect the current wave's items with `status === "pending"`. If none AND nothing is in flight → exit the loop. Otherwise take up to `parallel_test_runners − inFlight` of them.
+1. **Pick work.** Re-read `task-queue.json`. Collect the current wave's items with `status === "pending"`. If none of the current wave's items is pending and nothing is in flight: in Wave 1, move on to Wave 2 (an empty Wave 1 counts as finished); in Wave 2, exit the loop. Otherwise take up to `parallel_test_runners − inFlight` of them.
 
 2. **Mark dispatched.** For each picked task:
    - Set `status = "dispatched"`, `attempt += 1`, `startedAt = <ISO-8601>`.
