@@ -364,4 +364,29 @@ describe("verify-result.mjs: the dispatch block's BLOCKED result.md", () => {
     assert.ok(json.warnings.some((w) => /no Cleanup stage and no Leftover data section/.test(w)));
     p.cleanup();
   });
+
+  test("a dependency mention in a later section does not trigger the blocked warning", () => {
+    const p = project();
+    const md = journeyMd({
+      tcs: "### TC-01: Create — PASS\n\n### TC-02: Cleanup — BLOCKED\n- Blocked: browser closed",
+      defects: "- DEF-x: TC-02 depends on TC-01",
+    });
+    const dir = taskDir(p, md);
+    const { json } = runJson("verify-result.mjs", [dir], { cwd: p.dir });
+    assert.equal(json.warnings.some((w) => /blocked by a dependency/.test(w)), false, json.warnings.join(" | "));
+    p.cleanup();
+  });
+
+  test("a Leftover data section that only says none counts zero", () => {
+    for (const line of ["- none", "- None", "- NONE (everything cleaned up)"]) {
+      const p = project();
+      const md =
+        journeyMd({ tcs: "### TC-01: Create — PASS", result: "PASS", defects: "- none" }) +
+        `\n## Leftover data\n${line}\n`;
+      const dir = taskDir(p, md);
+      const { json } = runJson("verify-result.mjs", [dir], { cwd: p.dir });
+      assert.equal(json.parsed.leftovers, 0, line);
+      p.cleanup();
+    }
+  });
 });

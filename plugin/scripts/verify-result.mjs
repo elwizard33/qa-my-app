@@ -83,7 +83,7 @@ parsed.browserEngine =
 parsed.kind = /^\|\s*Kind\s*\|\s*journey\s*\|/im.test(md) ? "journey" : "task";
 // Optional section — records a journey created and could not remove.
 const leftoverBlock = (md.split(/^##\s+Leftover data\s*$/im)[1] || "").split(/^##\s+/m)[0];
-parsed.leftovers = (leftoverBlock.match(/^\s*[-*]\s+\S/gm) || []).length;
+parsed.leftovers = (leftoverBlock.match(/^\s*[-*]\s+(?!none\b)\S/gim) || []).length;
 
 // --- 2. Top-level Result must be PASS|FAIL|BLOCKED ---------------------------
 const verdict = (parsed.result || "").toUpperCase();
@@ -157,7 +157,7 @@ if (parsed.kind === "journey") {
   const sections = md.split(/^(?=###\s+TC-\d+)/m).filter((s) => /^###\s+TC-\d+/.test(s));
   for (const s of sections) {
     const head = /^###\s+(TC-\d+)[^\n]*?—\s*(PASS|FAIL|BLOCKED)\s*$/im.exec(s);
-    if (head && head[2].toUpperCase() === "BLOCKED" && /depends on TC-\d+/i.test(s)) {
+    if (head && head[2].toUpperCase() === "BLOCKED" && /depends on TC-\d+/i.test(s.split(/^##\s+/m)[0])) {
       warnings.push(`${head[1]} blocked by a dependency — review the stage it depends on first`);
     }
   }
