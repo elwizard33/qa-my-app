@@ -112,14 +112,16 @@ for (const route of catalog.routes ?? []) {
 const affectedPaths = new Set(affected.map((r) => r.path));
 const affectedJourneys = [];
 for (const j of Array.isArray(catalog.journeys) ? catalog.journeys : []) {
-  const sources = (j.sourceFiles ?? []).map(norm);
+  if (!j || typeof j !== "object") continue;
+  const jRoutes = Array.isArray(j.routes) ? j.routes : [];
+  const sources = (Array.isArray(j.sourceFiles) ? j.sourceFiles : []).filter((s) => typeof s === "string").map(norm);
   const hit = sources.filter((s) => fileSet.has(s));
   let reason = null;
   if (hit.length) reason = "source";
-  else if ((j.routes ?? []).some((r) => affectedPaths.has(r))) reason = "route";
+  else if (jRoutes.some((r) => affectedPaths.has(r))) reason = "route";
   if (!reason) continue;
   hit.forEach((s) => matched.add(s));
-  affectedJourneys.push({ id: j.id, file: j.file ?? null, role: j.role ?? null, routes: j.routes ?? [], reason });
+  affectedJourneys.push({ id: j.id, file: j.file ?? null, role: j.role ?? null, routes: jRoutes, reason });
 }
 
 const unmatched = files.filter((f) => !matched.has(f));

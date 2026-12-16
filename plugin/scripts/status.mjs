@@ -54,9 +54,11 @@ if (catalog) {
       (a, r) => a + (Array.isArray(r.tasks) ? r.tasks.length : 0),
       0,
     ),
-    journeys: Array.isArray(catalog.journeys) ? catalog.journeys.length : 0,
+    journeys: Array.isArray(catalog.journeys)
+      ? catalog.journeys.filter((j) => j && typeof j === "object").length
+      : 0,
     journeysWithData: Array.isArray(catalog.journeys)
-      ? catalog.journeys.filter((j) => j && j.createsData).length
+      ? catalog.journeys.filter((j) => j && typeof j === "object" && j.createsData).length
       : 0,
     integrations: catalog.integrations ?? {},
   };

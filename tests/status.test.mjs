@@ -130,6 +130,7 @@ describe("status.mjs (v2)", () => {
       journeys: [
         { id: "J01-a", routes: ["/"], sourceFiles: [], createsData: true },
         { id: "J02-b", routes: ["/"], sourceFiles: [], createsData: false },
+        null,
       ],
     });
     const { json } = runJson("status.mjs", ["--json"], { cwd: p.dir });

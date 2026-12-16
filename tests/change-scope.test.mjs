@@ -64,4 +64,33 @@ describe("change-scope.mjs journeys", () => {
     assert.deepEqual(json.affectedJourneys, []);
     p.cleanup();
   });
+
+  test("tolerates malformed journey entries", () => {
+    const p = project();
+    p.json("QA-tests/catalog.json", {
+      version: 3,
+      routes,
+      journeys: [
+        null,
+        "x",
+        { id: "J9" },
+        { id: "J8", routes: "/orders", sourceFiles: [null, 5] },
+        journeys[1],
+      ],
+    });
+    const r = runJson("change-scope.mjs", ["--files", "app/orders/page.tsx"], { cwd: p.dir });
+    assert.equal(r.status, 0);
+    assert.deepEqual(r.json.affectedRoutes.map((x) => x.path), ["/orders"]);
+    assert.deepEqual(r.json.affectedJourneys.map((j) => j.id), ["J02-order-browse"]);
+    p.cleanup();
+  });
+
+  test("a non-array journeys value is ignored", () => {
+    const p = project();
+    p.json("QA-tests/catalog.json", { version: 3, routes, journeys: "nope" });
+    const r = runJson("change-scope.mjs", ["--files", "app/orders/page.tsx"], { cwd: p.dir });
+    assert.equal(r.status, 0);
+    assert.deepEqual(r.json.affectedJourneys, []);
+    p.cleanup();
+  });
 });
