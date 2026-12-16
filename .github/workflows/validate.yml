@@ -45,7 +45,7 @@ jobs:
 
       - name: Verify all .mjs scripts are syntactically valid
         run: |
-          for f in plugin/scripts/*.mjs; do
+          for f in plugin/scripts/*.mjs plugin/scripts/lib/*.mjs; do
             echo "Checking $f"
             node --check "$f"
           done

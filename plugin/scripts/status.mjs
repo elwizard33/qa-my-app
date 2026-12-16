@@ -10,8 +10,9 @@
 // Drift detection is intentionally left to catalog-diff.mjs so the two scripts
 // stay single-purpose.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadAuthMap, summarize } from "./lib/auth-map.mjs";
 
 const cwd = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 const flags = new Set(process.argv.slice(2));
@@ -57,47 +58,48 @@ if (catalog) {
   };
 }
 
-// Per-role credential health (redacted — never reads or prints secret values).
-// We re-check ${ENV_VAR} references live so the report reflects the current shell.
-const authFilePath = join(cwd, "QA-tests", ".qa-catalog", "auth.local.json");
-const authFile = readJson(authFilePath);
+// Per-role saved-login health. v2 handles no secrets: lib/auth-map.mjs only
+// checks that each role's storageState file exists.
+const authMap = loadAuthMap(cwd);
 let credentials = null;
-if (authFile && authFile.roles && typeof authFile.roles === "object") {
-  const envMissing = (val) => {
-    if (typeof val !== "string") return [];
-    const out = [];
-    val.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_m, name) => {
-      if (!process.env[name]) out.push(name);
-      return "";
-    });
-    return out;
-  };
-  const roles = {};
-  for (const [name, def] of Object.entries(authFile.roles)) {
-    const mode = (def && def.authMode) || "none";
-    let resolved = true;
-    const missing = [];
-    if (mode === "shared-credentials") {
-      for (const f of ["username", "password"]) {
-        for (const m of envMissing(def?.[f])) missing.push(m);
-        if (!def?.[f]) resolved = false;
-      }
-    } else if (mode === "storage-state") {
-      const p = def?.storageStatePath || "";
-      if (!p) resolved = false;
-      else if (!existsSync(join(cwd, "QA-tests", p))) missing.push(`storageState:${p}`);
-    }
-    if (missing.length) resolved = false;
-    roles[name] = { authMode: mode, resolved, missing: [...new Set(missing)] };
-  }
+if (authMap.present && !authMap.error) {
+  const s = summarize(authMap);
   credentials = {
     present: true,
-    source: "QA-tests/.qa-catalog/auth.local.json",
-    defaultRole: authFile.defaultRole || "anonymous",
-    rolesConfigured: Object.keys(roles),
-    rolesResolved: Object.keys(roles).filter((n) => roles[n].resolved),
-    roles,
+    source: s.source,
+    defaultRole: s.defaultRole,
+    rolesConfigured: s.rolesConfigured,
+    rolesResolved: s.rolesResolved,
+    roles: Object.fromEntries(
+      Object.entries(s.roles).map(([n, r]) => [n, { authMode: r.authMode, slug: r.slug, resolved: r.resolved, reason: r.reason }]),
+    ),
   };
+  for (const r of Object.values(s.roles)) {
+    if (r.authMode !== "storage-state") continue;
+    for (const base of ["qa-page-analyzer", "qa-test-runner"]) {
+      agents[`${base}-${r.slug}`] = existsSync(join(cwd, ".claude", "agents", `${base}-${r.slug}.md`));
+    }
+  }
+}
+
+// v1.1.3 could write a real Browserbase key into these files; v2 removed that engine.
+const warnings = [];
+const agentsDir = join(cwd, ".claude", "agents");
+if (existsSync(agentsDir)) {
+  for (const name of readdirSync(agentsDir)) {
+    if (!/^qa-.*\.md$/.test(name)) continue;
+    let body = "";
+    try {
+      body = readFileSync(join(agentsDir, name), "utf8");
+    } catch {
+      continue;
+    }
+    if (/browserbase/i.test(body)) {
+      warnings.push(
+        `.claude/agents/${name} still has a Browserbase server block — delete the file, re-run /qa-my-app:init, and rotate your Browserbase API key (v1.1.3 may have written it there)`,
+      );
+    }
+  }
 }
 
 const historyPath = join(cwd, "QA-tests", "results", "history.json");
@@ -118,6 +120,7 @@ const status = {
   catalog: catalogInfo,
   credentials,
   lastRun,
+  warnings,
 };
 
 if (flags.has("--json")) {
@@ -136,6 +139,8 @@ for (const [name, present] of Object.entries(agents)) {
   out.push(`  ${tick(present)} ${name}.md${present ? "" : "  — run /qa-my-app:init to install"}`);
 }
 out.push("");
+for (const w of warnings) out.push(`  ⚠ ${w}`);
+if (warnings.length) out.push("");
 
 if (!catalogInfo) {
   out.push("  Catalog:");
@@ -163,11 +168,10 @@ if (Object.keys(integrations).length > 0) {
 }
 
 if (credentials) {
-  out.push("  Per-role credentials (QA-tests/.qa-catalog/auth.local.json):");
+  out.push("  Saved logins (QA-tests/.qa-catalog/auth.local.json):");
   for (const [name, r] of Object.entries(credentials.roles)) {
-    const detail = r.resolved
-      ? r.authMode
-      : `${r.authMode} — missing ${r.missing.join(", ") || "credentials"}`;
+    const detail = r.resolved ? r.authMode : `${r.authMode} — ${r.reason}`;
+
     out.push(`  ${tick(r.resolved)} ${name}: ${detail}`);
   }
   out.push("");
