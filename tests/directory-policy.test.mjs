@@ -297,6 +297,22 @@ describe("journeys: authoring skills", () => {
     assert.match(s, /journey\(s\) rewritten/);
     assert.match(s, /journey\(s\) removed/);
   });
+
+  test("scan and sync can ask the journey question", () => {
+    for (const s of ["scan", "sync"]) assert.match(tools(s), /AskUserQuestion/, s);
+  });
+
+  test("sync runs journeys after the catalog patch and respects the cap", () => {
+    const s = skill("sync");
+    const patch = s.indexOf("Update `QA-tests/catalog.json` in place");
+    const journeys = s.indexOf("### Phase 3.5");
+    assert.ok(patch > -1 && journeys > patch);
+    assert.match(s, /minus the number of journeys/i);
+  });
+
+  test("scan clears old journeys", () => {
+    assert.match(skill("scan"), /restarts at J01/);
+  });
 });
 
 describe("journeys: running skills", () => {

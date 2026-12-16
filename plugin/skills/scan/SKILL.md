@@ -1,7 +1,7 @@
 ---
 description: Force a full re-scan of every route and rewrite every task, regardless of fingerprints. Use when the catalog drifted too far or when you change the test-author template or task depth. Destructive — overwrites QA-tests/tasks/ after backing them up.
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(mkdir -p *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(mkdir -p *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:journey-author)
 ---
 
 # /qa-my-app:scan — Full rescan
@@ -66,7 +66,7 @@ When spawning route-discoverer and test-author, use the **plugin-namespaced name
 
 This skill behaves like `/qa-my-app:init` except:
 
-1. It **does not** stop if `QA-tests/` already exists. Instead, back up the current `QA-tests/tasks/` folder to `QA-tests/.qa-catalog/backup-<timestamp>/` before overwriting. Back up `QA-tests/journeys/` to the same backup folder too.
+1. It **does not** stop if `QA-tests/` already exists. Instead, back up the current `QA-tests/tasks/` folder to `QA-tests/.qa-catalog/backup-<timestamp>/` before overwriting. Back up `QA-tests/journeys/` to the same backup folder too, then move every `QA-tests/journeys/*.md` into that backup folder so `QA-tests/journeys/` is empty before journeys are authored (journey numbering restarts at J01). When `${user_config.max_journeys}` is `0`, still move them and remove the `journeys` array from `QA-tests/catalog.json` (journeys are disabled).
 2. Re-run every route through the browser agent the dispatch block picks and `test-author`, ignoring fingerprints.
 3. Preserve `QA-tests/.qa-catalog/backup-*/` so the user can diff manually if a regeneration produced worse tasks.
 4. After tasks are rewritten, run `/qa-my-app:init` Phase 4.5 in full (propose, ask once, write, record), passing an empty `existingJourneys` — every journey is rewritten from the fresh analyses. Entries with a `skipped` reason are not stored in the catalog — tell the user each one with its reason.

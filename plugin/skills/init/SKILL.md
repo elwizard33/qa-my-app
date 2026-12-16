@@ -255,9 +255,9 @@ It writes `QA-tests/tasks/T<NN>-<slug>.md` files using the enforced deep-workflo
 
 ### Phase 4.5 — Author user journeys
 
-Page tasks check each page alone. Journeys check what a person does across pages. This phase needs the catalog and the per-route analysis files, so first write `QA-tests/catalog.json` and `QA-tests/routes/<slug>.md` as Phase 5 describes (the remaining Phase 5 outputs can follow), then:
+Page tasks check each page alone. Journeys check what a person does across pages. This phase needs the catalog and the per-route analysis files.
 
-Skip this phase when `${user_config.max_journeys}` is `0`.
+Skip this phase when `${user_config.max_journeys}` is `0`. Otherwise, first write `QA-tests/catalog.json` and `QA-tests/routes/<slug>.md` as Phase 5 describes (the remaining Phase 5 outputs can follow), then:
 
 1. **Propose.** Spawn **`qa-my-app:journey-author`** (single instance — it needs the whole picture) with:
    ```json
@@ -274,12 +274,12 @@ Skip this phase when `${user_config.max_journeys}` is `0`.
    }
    ```
 2. **Show the proposals** as a numbered list: title, role, routes in order, and the stage names. If it returns none, say "No multi-page journeys found" and skip the rest of this phase.
-3. **Ask once** with `AskUserQuestion`: "Write these user journeys?" — options **Write all <N>**, **Let me change the list**, **Skip journeys**. If the user chooses to change the list, ask them in plain text which to drop and what to add, then spawn `propose` once more with their additions as `userJourneys` and their kept journeys in mind, and show the final list. Do not ask a second time.
+3. **Ask once** with `AskUserQuestion`: "Write these user journeys?" — options **Write all <N>**, **Let me change the list**, **Skip journeys**. Outcomes: **Skip journeys** skips the rest of this phase (no `journeys` array). **Write all <N>** goes to step 4 with every proposal. **Let me change the list**: ask them in plain text which to drop and what to add, then spawn `propose` once more with their additions as `userJourneys` and the proposals they kept passed as `existingJourneys` (so they are not proposed again). The final list is the proposals the user kept plus what that second call returns for their additions; show it. Proposals returned with empty `routes` ("not possible") are shown to the user with their reason and never written. Do not ask a second time.
 4. **Write.** Spawn `qa-my-app:journey-author` with `"mode": "write"`, the same `catalog` and `analyses`, and `"journeys"` set to the confirmed proposals. It writes `QA-tests/journeys/J<NN>-<slug>.md` and returns the catalog entries.
 5. **Record.** Store the returned entries as the top-level `journeys` array of `QA-tests/catalog.json`, and add a **Journeys** table to `QA-tests/catalog.md` with the columns: Id • Title • Role • Routes • Creates data. Entries with a `skipped` reason are not stored in the catalog — tell the user each one with its reason.
 
 ### Phase 5 — Write catalog
-After all tasks are authored, write:
+After all tasks are authored, finalize (and overwrite) the catalog files. `catalog.json` keeps the `journeys` array recorded in Phase 4.5. Write:
 
 1. `QA-tests/catalog.json` — machine-readable index. Schema:
    ```json

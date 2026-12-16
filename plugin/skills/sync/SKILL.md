@@ -1,7 +1,7 @@
 ---
 description: Re-scan only the routes whose source files changed since the last catalog generation, then patch QA-tests/catalog.json with adds/updates/removes. Run after pulling changes, before committing, or when /qa-my-app:status reports drift. Idempotent. Honors plugin user-config for parallelism, auth, and task depth.
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(git diff *), Bash(mkdir -p *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:catalog-reconciler), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(git diff *), Bash(mkdir -p *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:catalog-reconciler), Agent(qa-my-app:journey-author)
 ---
 
 # /qa-my-app:sync — Reconcile catalog with current code
@@ -99,16 +99,18 @@ Spawn the **`catalog-reconciler`** subagent with the drift report. It returns a 
 - If `plan.discover`: spawn `route-discoverer` restricted to the `added` files; merge new routes into the work list.
 - For each route in `plan.rescan` ∪ newly-discovered: spawn the browser agent the dispatch block picks, then `test-author` in parallel batches of `${user_config.parallel_agents}` and `${user_config.parallel_test_authors}` respectively, with the same settings payloads as `/qa-my-app:init`. Each `qa-page-analyzer` spawn gets its own browser process — no `contextId` needed for isolation.
 - For each task in `plan.delete`: remove `QA-tests/tasks/<task>.md`. If a route is removed entirely, also remove its `QA-tests/routes/<slug>.md`.
-- **Journeys** (skip when `${user_config.max_journeys}` is `0` or the catalog has no `journeys`):
-  - A journey whose `routes` include a route that was removed entirely is deleted: remove its `QA-tests/journeys/<id>.md` file and its catalog entry, and report it.
-  - Every other journey whose `routes` include a rescanned route is rewritten: spawn `qa-my-app:journey-author` once with `"mode": "write"`, the catalog, every `QA-tests/routes/*.md` analysis, an empty `"journeys"` list and `"rewrite"` set to those journey ids. Replace their catalog entries with what it returns. Entries with a `skipped` reason are not stored in the catalog — tell the user each one with its reason; a rewritten journey that comes back skipped is removed from the catalog and its file deleted, and reported under removed journeys.
-  - If new routes were discovered, run `/qa-my-app:init` Phase 4.5 once (propose, ask once, write, record) with the current journeys as `existingJourneys`, so only journeys that involve the new routes are proposed. Never exceed `${user_config.max_journeys}` journeys in total.
 
 ### Phase 3 — Patch catalog
 - Update `QA-tests/catalog.json` in place: bump `generatedAt`, refresh `settingsSnapshot`, update `routes[].fingerprint` and `rolesAllowed`/`requiresAuth`/`guards`/`httpMethods` for rescanned items, add/remove route entries.
 - Regenerate `QA-tests/catalog.md` from the JSON.
 - Update `QA-tests/.qa-catalog/fingerprints.json`.
-- Keep the top-level `journeys` array and the Journeys table in `catalog.md` in step with the changes above.
+
+### Phase 3.5 — Journeys
+Run this after the routes and tasks part of the catalog, `QA-tests/routes/*.md` and the fingerprints are updated, because `journey-author` reads them. Write the top-level `journeys` array of `QA-tests/catalog.json` and the Journeys table of `catalog.md` last.
+- **Delete and rewrite** (when the catalog has `journeys`; these do not depend on `${user_config.max_journeys}`):
+  - A journey whose `routes` include a route that was removed entirely is deleted: remove its `QA-tests/journeys/<id>.md` file and its catalog entry, and report it.
+  - Every other journey whose `routes` include a rescanned route is rewritten: spawn `qa-my-app:journey-author` once with `"mode": "write"`, the catalog, every `QA-tests/routes/*.md` analysis, an empty `"journeys"` list and `"rewrite"` set to those journey ids. Replace their catalog entries with what it returns. Entries with a `skipped` reason are not stored in the catalog — tell the user each one with its reason; a rewritten journey that comes back skipped is removed from the catalog and its file deleted, and reported under removed journeys.
+- **Propose new** (only when new routes were discovered AND `${user_config.max_journeys}` is greater than `0`, whether or not the catalog already has journeys): run `/qa-my-app:init` Phase 4.5 once (propose, ask once, write, record) with the remaining journeys as `existingJourneys`, so only journeys that involve the new routes are proposed. Pass `settings.maxJourneys` = `${user_config.max_journeys}` minus the number of journeys remaining after the delete and rewrite steps; if that is 0 or less, skip proposing. Existing journeys are never trimmed when the setting is lowered.
 
 ### Phase 4 — Summary
 - `~ N` routes updated
