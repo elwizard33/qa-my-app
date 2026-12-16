@@ -40,6 +40,42 @@ describe("status.mjs (v2)", () => {
     p.cleanup();
   });
 
+  test("status flags a v1 browser agent (no loginState) and points to sync", () => {
+    const p = project();
+    p.file(".claude/agents/qa-page-analyzer.md", "---\nname: qa-page-analyzer\n---\nv1 body\n");
+    p.file(".claude/agents/qa-test-runner.md", "---\nname: qa-test-runner\n---\nreads settings.loginState\n");
+    p.file(".claude/agents/qa-custom-helper.md", "---\nname: qa-custom-helper\n---\nnot a browser agent\n");
+    const { json } = runJson("status.mjs", ["--json"], { cwd: p.dir });
+    assert.deepEqual(json.warnings, [
+      ".claude/agents/qa-page-analyzer.md is a v1 browser agent — delete it and run /qa-my-app:sync",
+    ]);
+    p.cleanup();
+  });
+
+  test("status flags a storage-state role agent that does not load its saved login", () => {
+    const p = project();
+    p.json(AUTH, {
+      version: 2,
+      roles: { admin: { authMode: "storage-state", storageStatePath: "QA-tests/.qa-catalog/state/admin.json" } },
+    });
+    const withLogin =
+      '---\nmcpServers:\n  - playwright:\n      args: ["-y", "@playwright/mcp@0.0.78", "--isolated", "--storage-state", "QA-tests/.qa-catalog/state/admin.json"]\n---\nsettings.loginState\n';
+    p.file(".claude/agents/qa-page-analyzer-admin.md", withLogin);
+    p.file(".claude/agents/qa-test-runner-admin.md", "---\nname: qa-test-runner-admin\n---\nsettings.loginState\n");
+    const { json } = runJson("status.mjs", ["--json"], { cwd: p.dir });
+    assert.deepEqual(json.warnings, [
+      ".claude/agents/qa-test-runner-admin.md does not load a saved login — delete it and run /qa-my-app:sync",
+    ]);
+    p.cleanup();
+  });
+
+  test("status points missing agents to sync, with init only for a fresh project", () => {
+    const p = project();
+    const human = run("status.mjs", [], { cwd: p.dir });
+    assert.match(human.stdout, /✗ qa-test-runner\.md {2}— run \/qa-my-app:sync \(or \/qa-my-app:init in a project without QA-tests\/ yet\)/);
+    p.cleanup();
+  });
+
   test("status warns when the login map is invalid JSON", () => {
     const p = project();
     p.file(AUTH, "{ not valid json");

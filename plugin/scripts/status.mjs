@@ -62,6 +62,8 @@ if (catalog) {
 // checks that each role's storageState file exists.
 const authMap = loadAuthMap(cwd);
 let credentials = null;
+// Agent files that must load a saved login (--storage-state) for their role.
+const needsStorageState = new Set();
 if (authMap.present && !authMap.error) {
   const s = summarize(authMap);
   credentials = {
@@ -77,17 +79,24 @@ if (authMap.present && !authMap.error) {
   for (const r of Object.values(s.roles)) {
     if (r.authMode !== "storage-state") continue;
     for (const base of ["qa-page-analyzer", "qa-test-runner"]) {
-      agents[`${base}-${r.slug}`] = existsSync(join(cwd, ".claude", "agents", `${base}-${r.slug}.md`));
+      const name = `${base}-${r.slug}`;
+      agents[name] = existsSync(join(cwd, ".claude", "agents", `${name}.md`));
+      needsStorageState.add(`${name}.md`);
     }
   }
 }
 
-// v1.1.3 could write a real Browserbase key into these files; v2 removed that engine.
+const RECOVER = "run /qa-my-app:sync (or /qa-my-app:init in a project without QA-tests/ yet)";
+
+// One warning per agent file, most serious first:
+//   v1.1.3 could write a real Browserbase key into these files (v2 removed that engine);
+//   a v1 browser agent predates saved logins (it never reads settings.loginState);
+//   a storage-state role's agent that does not start Playwright with --storage-state.
 const warnings = [];
 if (authMap.error) warnings.push(`${authMap.error} — fix the file; saved logins cannot be checked`);
 const agentsDir = join(cwd, ".claude", "agents");
 if (existsSync(agentsDir)) {
-  for (const name of readdirSync(agentsDir)) {
+  for (const name of readdirSync(agentsDir).sort()) {
     if (!/^qa-.*\.md$/.test(name)) continue;
     let body = "";
     try {
@@ -95,10 +104,15 @@ if (existsSync(agentsDir)) {
     } catch {
       continue;
     }
+    const file = `.claude/agents/${name}`;
     if (/browserbase/i.test(body)) {
       warnings.push(
-        `.claude/agents/${name} still has a Browserbase server block — delete the file, re-run /qa-my-app:init, and rotate your Browserbase API key (v1.1.3 may have written it there)`,
+        `${file} still has a Browserbase server block — delete the file, run /qa-my-app:sync, and rotate your Browserbase API key (v1.1.3 may have written it there)`,
       );
+    } else if (/^(qa-page-analyzer|qa-test-runner)(-.+)?\.md$/.test(name) && !body.includes("loginState")) {
+      warnings.push(`${file} is a v1 browser agent — delete it and run /qa-my-app:sync`);
+    } else if (needsStorageState.has(name) && !body.includes("--storage-state")) {
+      warnings.push(`${file} does not load a saved login — delete it and run /qa-my-app:sync`);
     }
   }
 }
@@ -137,7 +151,7 @@ out.push("");
 
 out.push("  Browser agents (.claude/agents/):");
 for (const [name, present] of Object.entries(agents)) {
-  out.push(`  ${tick(present)} ${name}.md${present ? "" : "  — run /qa-my-app:init to install"}`);
+  out.push(`  ${tick(present)} ${name}.md${present ? "" : `  — ${RECOVER}`}`);
 }
 out.push("");
 for (const w of warnings) out.push(`  ⚠ ${w}`);
