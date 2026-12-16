@@ -33,7 +33,7 @@ Reworked to pass the Claude plugin directory policy for non-Verified organizatio
 - Screenshot instructions keep the `.png` extension.
 - The Jira MCP command uses Atlassian's v2 endpoint (`https://mcp.atlassian.com/v2/mcp`); v1 is retired on 2027-03-01.
 - `auth-resolve.mjs` rejects non-object role entries, and `status` surfaces an invalid login map.
-- `verify-result.mjs` rejects truncated PNGs.
+- `tools/strip-png-metadata.mjs` refuses truncated PNGs instead of rewriting them.
 - The `--plugin-dir` docs point at `plugin/`.
 
 ### Migration
