@@ -384,7 +384,7 @@ Verify with `/mcp`. The catalog's `integrations` block records which trackers ar
 
 Page tasks check each page on its own. A **journey** checks a goal that crosses pages: create a customer, find it in the list, open it, edit it, remove it. All stages run in **one browser session**, so each stage builds on the one before it, and a later stage reaches its page by clicking the way a user would. If the link between two pages is missing, the journey reports that as a defect instead of typing the URL.
 
-**How they are found.** At `/qa-my-app:init` (Phase 4.5) the `journey-author` agent reads every page analysis and proposes journeys, most valuable first, up to `max_journeys`. You are asked once: write all, change the list, or skip journeys. `/qa-my-app:scan` repeats this from scratch (old journeys go to the backup folder and numbering restarts at J01); `/qa-my-app:sync` rewrites journeys on rescanned routes, removes those whose route is gone, and proposes new ones only for new routes.
+**How they are found.** At `/qa-my-app:init` (Phase 4.5) the `journey-author` agent reads every page analysis and proposes journeys, most valuable first, up to `max_journeys`. You are asked once: write all, change the list, or skip journeys. `/qa-my-app:scan` repeats this from scratch (old journeys go to the backup folder and numbering restarts at J01); `/qa-my-app:sync` rewrites journeys on rescanned routes, removes those whose route is gone, and proposes new ones only for new routes. To get user journeys in an existing project, run `/qa-my-app:sync` — it proposes them once.
 
 **The file.** `QA-tests/journeys/J01-customer-lifecycle.md` has a header table (with `Kind | journey`), a **Run data** section with a fixed value for every field, and `### TC-NN` stages. Each stage names its route, what it **Depends on**, and optionally a **Carry forward** value (a URL, an id) that a later stage uses. A final **Cleanup** stage deletes what the journey created.
 
@@ -392,7 +392,7 @@ Page tasks check each page on its own. A **journey** checks a goal that crosses 
 
 **Running them.** `/qa-my-app:run J01` runs one. `/qa-my-app:run-all` runs in two waves: page tasks first, then journeys, so a page task can never delete a record a journey is using. Filters: `journeys`, `tasks`, or ids such as `T01,J02`. `/qa-my-app:verify` rewrites and runs the journeys a change touches. Dashboard rows carry a **Journey** badge.
 
-**Limits.** One role per journey. Journeys never sign up, log in or type a password: they start already signed in from a saved login, or anonymous, and logged-in journeys need the Playwright engine. A run holds at most 999 items. `max_journeys` caps how many are written; set it to `0` to turn journeys off.
+**Limits.** One role per journey. Journeys never sign up, log in or type a password: they start already signed in from a saved login, or anonymous, and logged-in journeys need the Playwright engine. A run holds at most 999 items. Only journeys listed in `catalog.json` run. `max_journeys` caps how many are written; `0` turns journeys off: none are proposed, rewritten or run by `run-all` and `verify`; `/qa-my-app:run J01` still runs one, and `sync` still removes journeys whose route is gone.
 
 ---
 
@@ -595,7 +595,7 @@ All runtime knobs live in `plugin/.claude-plugin/plugin.json` and are editable v
 | `available_roles` | _empty_ | Multi-value list (`multiple: true`) of roles the app supports — cross-referenced against route guards. |
 | `task_depth` | `deep` | `deep` / `standard` / `smoke`. |
 | `max_tasks_per_route` | `6` | Upper bound the test-author enforces (1–20). |
-| `max_journeys` | `8` | Upper bound on multi-page user journeys the `journey-author` writes (0–30). `0` disables journeys. |
+| `max_journeys` | `8` | Upper bound on multi-page user journeys the `journey-author` writes (0–30). `0` turns journeys off: none are proposed, rewritten or run by `run-all` and `verify`; `/qa-my-app:run J01` still runs one, and `sync` still removes journeys whose route is gone. |
 | `exclude_globs` | _empty_ | Multi-value list (`multiple: true`) of globs to skip during route discovery (e.g. `**/storybook/**`, `**/__tests__/**`). |
 
 ---

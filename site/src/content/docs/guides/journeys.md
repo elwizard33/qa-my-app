@@ -11,6 +11,7 @@ At `/qa-my-app:init` (Phase 4.5) the `journey-author` agent reads every page ana
 
 - `/qa-my-app:scan` repeats this from scratch. Old journeys are moved into the scan's backup folder and numbering restarts at J01.
 - `/qa-my-app:sync` rewrites journeys that touch a rescanned route, removes journeys whose route is gone, and proposes new journeys only for new routes, within the remaining `max_journeys`.
+- To get user journeys in an existing project, run `/qa-my-app:sync` — it proposes them once. If you skip them, it does not ask again.
 - `/qa-my-app:verify` rewrites and runs the journeys a change touches. It never proposes new ones.
 
 ## The journey file
@@ -40,10 +41,11 @@ Cleanup always runs, even after a failure, and deletes only records carrying the
 /qa-my-app:run-all T01,J02      # exact ids
 ```
 
-`run-all` works in two waves, page tasks first and journeys after, so a page task can never delete a record a journey is still using. Journeys run in parallel with each other, each with its own run tag. A run is limited to 999 items. Journey rows in the dashboard carry a **Journey** badge, and their results go through the same schema gate and vision spot-check as task results.
+`run-all` works in two waves, page tasks first and journeys after, so a page task can never delete a record a journey is still using. Journeys run in parallel with each other, each with its own run tag. A run is limited to 999 items. Journey rows in the dashboard carry a **Journey** badge, and their results go through the same schema gate and vision spot-check as task results. A stage BLOCKED because an earlier stage failed was never attempted, so the vision check looks at the stage that failed instead.
 
 ## Limits
 
 - One role per journey. Journeys never sign up, log in or type a password: they start already signed in from a saved login, or anonymous.
 - Logged-in journeys need the Playwright engine, like every other logged-in test.
-- `max_journeys` (default 8) caps how many are written. Set it to `0` to turn journeys off; existing journeys are not trimmed when you lower it.
+- `max_journeys` (default 8) caps how many are written; existing journeys are not trimmed when you lower it. `0` turns journeys off: none are proposed, rewritten or run by `run-all` and `verify`; `/qa-my-app:run J01` still runs one, and `sync` still removes journeys whose route is gone.
+- Only journeys listed in `catalog.json` run; a stray file in `QA-tests/journeys/` is ignored.
