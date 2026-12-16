@@ -121,4 +121,25 @@ describe("status.mjs (v2)", () => {
     assert.match(json.warnings[0], /Invalid JSON/);
     p.cleanup();
   });
+
+  test("counts journeys, and omits the line when there are none", () => {
+    const p = project();
+    const base = { version: 3, framework: "next", routes: [{ path: "/", tasks: ["T01-home"] }] };
+    p.json("QA-tests/catalog.json", {
+      ...base,
+      journeys: [
+        { id: "J01-a", routes: ["/"], sourceFiles: [], createsData: true },
+        { id: "J02-b", routes: ["/"], sourceFiles: [], createsData: false },
+      ],
+    });
+    const { json } = runJson("status.mjs", ["--json"], { cwd: p.dir });
+    assert.equal(json.catalog.journeys, 2);
+    assert.equal(json.catalog.journeysWithData, 1);
+    assert.match(run("status.mjs", [], { cwd: p.dir }).stdout, /✓ 2 journey\(s\) \(1 create and clean up data\)/);
+
+    p.json("QA-tests/catalog.json", base);
+    assert.equal(runJson("status.mjs", ["--json"], { cwd: p.dir }).json.catalog.journeys, 0);
+    assert.equal(/journey\(s\)/.test(run("status.mjs", [], { cwd: p.dir }).stdout), false);
+    p.cleanup();
+  });
 });

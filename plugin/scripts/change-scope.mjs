@@ -1,4 +1,4 @@
-// Resolves the set of catalog routes/tasks affected by a change, for /qa-my-app:verify.
+// Resolves the set of catalog routes/tasks/journeys affected by a change, for /qa-my-app:verify.
 // Maps changed source files onto catalog.routes[].sourceFile (and layoutChain) and
 // returns the routes + their tasks to (re)author and run.
 //
@@ -12,6 +12,7 @@
 //   {
 //     "changedFiles": ["app/customers/page.tsx", ...],
 //     "affectedRoutes": [{ "path": "/customers", "sourceFile": "...", "tasks": ["T01-..."], "reason": "source" }],
+//     "affectedJourneys": [{ "id": "J01-…", "file": "…", "role": "…", "routes": ["…"], "reason": "source" }],
 //     "unmatched": ["lib/utils.ts"],          // changed files not tied to any cataloged route
 //     "noCatalog": false
 //   }
@@ -38,7 +39,7 @@ function emit(obj) {
 }
 
 if (!existsSync(catalogPath)) {
-  emit({ changedFiles: [], affectedRoutes: [], unmatched: [], noCatalog: true });
+  emit({ changedFiles: [], affectedRoutes: [], affectedJourneys: [], unmatched: [], noCatalog: true });
 }
 
 const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
@@ -108,11 +109,25 @@ for (const route of catalog.routes ?? []) {
   }
 }
 
+const affectedPaths = new Set(affected.map((r) => r.path));
+const affectedJourneys = [];
+for (const j of Array.isArray(catalog.journeys) ? catalog.journeys : []) {
+  const sources = (j.sourceFiles ?? []).map(norm);
+  const hit = sources.filter((s) => fileSet.has(s));
+  let reason = null;
+  if (hit.length) reason = "source";
+  else if ((j.routes ?? []).some((r) => affectedPaths.has(r))) reason = "route";
+  if (!reason) continue;
+  hit.forEach((s) => matched.add(s));
+  affectedJourneys.push({ id: j.id, file: j.file ?? null, role: j.role ?? null, routes: j.routes ?? [], reason });
+}
+
 const unmatched = files.filter((f) => !matched.has(f));
 
 emit({
   changedFiles: files,
   affectedRoutes: affected,
+  affectedJourneys,
   unmatched,
   noCatalog: false,
 });

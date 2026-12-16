@@ -19,6 +19,8 @@ function fail(msg) {
 const attemptIdx = argv.indexOf("--attempt");
 const attemptRaw = attemptIdx === -1 ? "1" : argv[attemptIdx + 1];
 const positional = attemptIdx === -1 ? argv : argv.filter((_, i) => i !== attemptIdx && i !== attemptIdx + 1);
+const stray = positional.length > 2 ? positional[2] : positional.find((a) => a.startsWith("--"));
+if (stray !== undefined) fail(`unexpected argument "${stray}"`);
 const [runId, seqRaw] = positional;
 
 const m = /^\d{4}-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})Z$/.exec(runId ?? "");

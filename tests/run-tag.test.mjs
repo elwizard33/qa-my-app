@@ -36,6 +36,9 @@ describe("run-tag.mjs", () => {
       [RUN, "abc"],
       [RUN, "1", "--attempt", "0"],
       [RUN, "1", "--attempt", "10"],
+      [RUN, "1", "--attempt=2"],
+      [RUN, "1", "extra"],
+      [RUN, "1", "--bogus"],
       [RUN],
       [],
     ]) {

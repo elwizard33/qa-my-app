@@ -54,6 +54,10 @@ if (catalog) {
       (a, r) => a + (Array.isArray(r.tasks) ? r.tasks.length : 0),
       0,
     ),
+    journeys: Array.isArray(catalog.journeys) ? catalog.journeys.length : 0,
+    journeysWithData: Array.isArray(catalog.journeys)
+      ? catalog.journeys.filter((j) => j && j.createsData).length
+      : 0,
     integrations: catalog.integrations ?? {},
   };
 }
@@ -176,6 +180,9 @@ if (!catalogInfo) {
     `  ✓ ${catalogInfo.routes} route(s) (${catalogInfo.protected} protected, ${catalogInfo.roleRestricted} role-restricted)`,
   );
   out.push(`  ✓ ${catalogInfo.tasks} task(s) authored`);
+  if (catalogInfo.journeys > 0) {
+    out.push(`  ✓ ${catalogInfo.journeys} journey(s) (${catalogInfo.journeysWithData} create and clean up data)`);
+  }
   if (catalogInfo.generatedAt) out.push(`    generated: ${catalogInfo.generatedAt}`);
 }
 out.push("");
