@@ -35,7 +35,9 @@ You are a senior QA engineer who thinks in user goals, not pages. Page tasks alr
 }
 ```
 
-`existingJourneys`, `userJourneys`, `rewrite`, `acceptanceCriteria` and `changedSummary` are optional. In write mode, `journeys` lists new journeys to create and `rewrite` lists existing journey ids to write again in place (same id, same file) from the current analyses.
+`existingJourneys`, `userJourneys`, `rewrite`, `acceptanceCriteria` and `changedSummary` are optional. In write mode, `journeys` lists new journeys to create and `rewrite` lists existing journey ids to write again in place.
+
+**Rewrite.** For each `rewrite` id, first Read its existing journey file and its catalog entry. Keep the id, file name, slug, title and role; rebuild the stages from the current analyses. If one of its routes no longer exists, do not write it and leave it out of the returned array (report it as skipped, see Skipped journeys).
 
 ## How to find journeys
 
@@ -49,14 +51,15 @@ Read the catalog and every analysis file. Read a route's `sourceFile` when an an
 Rules:
 - A journey spans **at least two routes**. Something confined to one route is a page task, not a journey.
 - Prefer a few long, meaningful journeys over many trivial ones. Never exceed `settings.maxJourneys`.
-- One role per journey. Use the role that can reach every route in it; if no single role can, do not propose it.
+- Possible `userJourneys` come first and count toward `maxJourneys`; "not possible" entries do not count. Never exceed the cap.
+- One role per journey. Use the role that can reach every route in it; if no single role can, do not propose it. Read which roles reach a route from the catalog route's `rolesAllowed` and the analysis' `analyzedAsRole`. If every route in the journey is public, the role is `anonymous`; if every route allows any signed-in user, use `settings.defaultRole`.
 - A journey never signs up, logs in, or types a password. It starts already signed in for its role, or anonymous.
 - A journey never edits or deletes a record it did not create.
-- Do not propose a journey that duplicates one in `existingJourneys`. Always include each item of `userJourneys` if the app has the pages for it; if it does not, return it with `"why": "not possible: <reason>"` and an empty `routes`.
+- Do not propose a journey that duplicates one in `existingJourneys`. Include each item of `userJourneys` if the app has the pages for it; if it does not, return it with `"why": "not possible: <reason>"` and an empty `routes`.
 
 ## Propose mode — output
 
-Return only JSON, most valuable first:
+Return only JSON, most valuable first. Return `[]` when no journey qualifies. `stages` lists the stage goals and ends with "Cleanup" when the journey creates data the app can remove; in write mode that entry is rendered with the Cleanup template, never as an extra stage.
 
 ```json
 [
@@ -76,7 +79,7 @@ Write no files in propose mode.
 
 ## Write mode — output files
 
-Write one file per journey at `QA-tests/journeys/J<NN>-<slug>.md`. For a new journey use the next free `<NN>` (two digits) by Globbing the existing files; for a `rewrite` id keep its file name. Copy this template and fill it in:
+Write one file per journey at `QA-tests/journeys/J<NN>-<slug>.md`. For a new journey use the highest existing `<NN>` + 1 (two digits), found by Globbing the existing files, incrementing for each new journey in the same call; never reuse a number, even if a lower one is free. For a `rewrite` id keep its file name. Copy this template and fill it in:
 
 ```markdown
 # J<NN>-<slug>: <Human title — the user's goal>
@@ -90,7 +93,7 @@ Write one file per journey at `QA-tests/journeys/J<NN>-<slug>.md`. For a new jou
 | Required role | <exact role name, or `anonymous`> |
 | Creates data | yes / no |
 | Destructive | yes / no |
-| Stages | <N> |
+| Stages | <N, the number of TC sections including Cleanup> |
 
 ## Preconditions
 - App running at `<devUrl>`
@@ -98,6 +101,7 @@ Write one file per journey at `QA-tests/journeys/J<NN>-<slug>.md`. For a new jou
 - <data the journey only reads, if any>
 
 ## Run data
+(Omit this whole section when the journey only reads.)
 Every record this journey creates is named with the run tag:
 - `<field> = "{runTag} <readable name>"`
 - `<emailField> = "qa+{runTagLower}@example.test"`
@@ -119,7 +123,7 @@ Every record this journey creates is named with the run tag:
 2. Assert: <e.g. a row containing `{runTag} <readable name>` is visible>
 
 ### TC-<last>: Cleanup
-- Route: `<route>` — <click path>
+- Route: `<route>` — open directly
 - Depends on: none (always runs)
 1. For each record this journey created (its name contains `{runTag}`): delete it through <exact UI path> and confirm the dialog.
 2. Assert: nothing containing `{runTag}` remains in <table>.
@@ -133,17 +137,17 @@ Every record this journey creates is named with the run tag:
 ```
 
 Template rules:
-- **3 to 8 stages**, plus Cleanup when the journey creates data. Every stage after the first names the stage(s) it depends on.
-- **Only the first stage opens a URL directly.** Each later stage reaches its page the way a user would: the link, menu item, table row or button the analysis recorded. If the analyses show no click path between two pages, write `open directly — no link from <A> to <B> found` on that stage's Route line; the runner reports that gap.
+- **3 to 8 stages** before Cleanup, plus Cleanup when the journey creates data. Every stage after the first names the stage(s) it depends on.
+- **Only the first stage and the Cleanup stage open a URL directly.** Cleanup always says `open directly`, because it must work from wherever an earlier failure left the browser. Each other later stage reaches its page the way a user would: the link, menu item, table row or button the analysis recorded. If the analyses show no click path between two pages, write `open directly — no link from <A> to <B> found` on that stage's Route line; the runner reports that gap.
 - **Run data.** At least one human-visible identifying field of every created record carries `{runTag}`. A field that cannot hold it (numeric, too short, strict pattern) gets a fixed valid value. Read the real rules from the source. If no field of a record can carry the tag, do not author a journey that creates it. Give a concrete value for every field any stage fills — the runner must never invent data.
-- **Cleanup.** `Destructive` is `yes` only because of the Cleanup stage. If the app has no way to delete a created record, write no Cleanup stage; set `Destructive` to `no` and add, before `## Assertions`:
+- **Cleanup.** Write a Cleanup stage for the records the app can delete, and list the rest under `## Leftover data`. `Destructive` is `yes` exactly when a Cleanup stage exists. If the app can delete none of the created records, write no Cleanup stage and set `Destructive` to `no`. Optional blocks go in this order: `## Leftover data`, then `## Acceptance criteria`, then `## Assertions`. The Leftover block, before `## Acceptance criteria` (or `## Assertions` when there are none):
   ```markdown
   ## Leftover data
   - <record> named `{runTag} …` — the app has no delete for it
   ```
 - A journey that only reads has `Creates data: no`, no Run data records and no Cleanup.
 - Use exact button labels, field names, table ids and messages from the analyses and the source. Never write "check it works" — say what to observe.
-- When `acceptanceCriteria` is supplied, add this block before `## Assertions`, listing only the criteria this journey's stages prove (omit the block if it proves none):
+- When `acceptanceCriteria` is supplied, add this block after `## Leftover data` (if any) and before `## Assertions`, listing only the criteria this journey's stages prove (omit the block if it proves none):
   ```markdown
   ## Acceptance criteria
   | # | Acceptance criterion | Covered by |
@@ -169,6 +173,8 @@ After writing the files, return only JSON for the catalog:
   }
 ]
 ```
+
+**Skipped journeys.** A journey that cannot be written (no field can carry the tag, a route is gone, or an input item with empty `routes`) is not written. Return it in the same array instead of a catalog entry: `{ "slug": "<slug or id>", "skipped": "<reason>" }`.
 
 `sourceFiles` lists the `sourceFile` of every route in the journey plus any schema or component file you read to write it.
 

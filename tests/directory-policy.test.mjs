@@ -250,4 +250,12 @@ describe("journeys: runner and task data", () => {
     assert.match(a, /\{runTag\}/);
     assert.equal(a.includes("{runId}"), false);
   });
+
+  test("journey-author prompt states the rewrite, numbering, skipped and cleanup rules", () => {
+    const j = text(join(PLUGIN, "agents", "journey-author.md"));
+    assert.match(j, /never reuse a number/i);
+    assert.match(j, /"skipped"/);
+    assert.match(j, /### TC-<last>: Cleanup\n- Route: .*open directly/);
+    assert.match(j, /Leftover data.*then.*Acceptance criteria/s);
+  });
 });
