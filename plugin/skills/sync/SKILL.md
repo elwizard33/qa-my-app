@@ -24,22 +24,56 @@ allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/s
 
 ## Instructions
 
-**Browser-agent pre-check.** Before spawning any page-analyzer agents, verify `.claude/agents/qa-page-analyzer.md` exists. If not:
-```bash
-mkdir -p .claude/agents
-```
-Then read `${CLAUDE_PLUGIN_ROOT}/agents/qa-page-analyzer.md` and write to `.claude/agents/qa-page-analyzer.md`. Do the same for `qa-test-runner.md`. If the files already exist, leave them unchanged. For any file you **just created**, if `${user_config.browser_engine}` is not `playwright` (or empty), replace its `mcpServers:` frontmatter block with the one for the selected engine exactly as documented in `/qa-my-app:init` Phase 0. When `${user_config.auth_mode}` is `per-role`, also install any missing per-role agent pairs exactly as `/qa-my-app:init` Phase 0.5 step 5 documents. If `${user_config.auth_mode}` is `storage-state`, apply `/qa-my-app:init` Phase 0's **Saved login for `storage-state` mode** paragraph to any base agent file you just created.
+If `Catalog present` is `NO`, **stop** and tell the user to run `/qa-my-app:init` first. Check this before the pre-check below, so a project without a catalog is left untouched for init.
 
-**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file.
-1. Find the spawn's role. For a task: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
-2. If `${user_config.auth_mode}` is `per-role`, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run. If the role has an entry whose `authMode` is `storage-state`, use agent `<base>-<slug>` (`<base>` is `qa-page-analyzer` or `qa-test-runner`; `<slug>` is that entry's `slug`) with `settings.loginState` = `"storage-state"`. If that entry has `resolved: false`, tell the user its `reason` once and still spawn the agent. If `.claude/agents/<base>-<slug>.md` does not exist: for an analyzer, spawn `<base>` with `loginState` `"none"`; for a runner, do not spawn — record the task as BLOCKED with the note `no browser agent for role <role> — re-run /qa-my-app:init`.
-3. Else, if `${user_config.auth_mode}` is `storage-state` and `${user_config.browser_engine}` is `playwright` or empty, use `<base>` with `loginState` `"storage-state"`.
-4. Otherwise use `<base>` with `loginState` `"none"`.
+**Browser-agent pre-check.** Before spawning any browser agent (each step only creates what is missing — never overwrite an existing file):
+1. If `.claude/agents/qa-page-analyzer.md` or `.claude/agents/qa-test-runner.md` is missing, run `mkdir -p .claude/agents`, read the matching template from `${CLAUDE_PLUGIN_ROOT}/agents/` and write it. To each file you just created, apply `/qa-my-app:init` Phase 0's `${user_config.browser_engine}` `mcpServers` block and, if `${user_config.auth_mode}` is `storage-state`, its **Saved login for `storage-state` mode** paragraph.
+2. If `${user_config.auth_mode}` is `per-role`, run `/qa-my-app:init` Phase 0.5 steps 1–5, whether or not the base files existed: they create the login map and the gitignore lines only if missing, then write every missing `qa-page-analyzer-<slug>` / `qa-test-runner-<slug>` pair with its `--storage-state` args.
+
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task. `<slug>` is the role's `slug` from `auth-resolve.mjs`; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
+1. **Role.** For a task: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
+2. **Anonymous role** → `<base>`, `loginState` `"none"`.
+3. **`${user_config.browser_engine}` is `chrome-devtools`** (role not anonymous) → **Fallback** with note `logged-in testing needs browser_engine: playwright` and `DEF-needs-playwright-<slug>`.
+4. **`${user_config.auth_mode}` is `per-role`.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run and look the role up in its `roles`. No entry, or `authMode` `none` → `<base>`, `loginState` `"none"`. A `storage-state` entry:
+   - `resolved: false` → **Fallback** with the entry's `reason` as the note and `DEF-no-login-state-<slug>`. Never spawn a per-role agent whose login file is missing or whose name collides.
+   - `.claude/agents/<base>-<slug>.md` is missing, or Grep finds no `--storage-state` in it (Grep the agent file — never the storage-state file) → **Fallback** with note `no browser agent for role <role> — run /qa-my-app:sync` and `DEF-missing-role-agent-<slug>`.
+   - Otherwise → `<base>-<slug>`, `loginState` `"storage-state"`.
+5. **`${user_config.auth_mode}` is `storage-state`.** Grep `.claude/agents/<base>.md` for `--storage-state`. Found → `<base>`, `loginState` `"storage-state"`. Not found → **Fallback** with note `browser agent predates saved logins — delete .claude/agents/qa-page-analyzer.md and qa-test-runner.md, then run /qa-my-app:sync` and `DEF-missing-role-agent-<slug>`.
+6. **Any other `auth_mode`** (`none` or empty) → `<base>`, `loginState` `"none"`.
+
+**Fallback.** Tell the user each distinct note once.
+- Route analysis: spawn `<base>` with `loginState` `"none"` and `settings.authNote` set to the note.
+- Task: do not spawn a runner — the task is BLOCKED. Write its `<runDir>/result.md` yourself (create the folder if needed), then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runDir>"`; it must return `valid: true`. Record the task like any verified task, with no runner spawn, no retry and no vision check (it has no screenshots):
+  ```markdown
+  # <taskId>: not run — Result
+
+  | Field | Value |
+  |---|---|
+  | Result | BLOCKED |
+  | Task file | <taskFile> |
+  | Route | <route> |
+  | Date (UTC) | <ISO-8601> |
+  | Run id | <runId> |
+  | Duration (s) | 0 |
+  | Role | <role> |
+  | Screenshots | 0 |
+  | Console errors | 0 |
+  | Network failures | 0 |
+
+  ## Summary
+  Not run: <note>
+
+  ## Test Case Results
+
+  ### TC-01: not run — BLOCKED
+  - <note>
+
+  ## Defects Found
+  - <DEF id>: <note>
+  ```
 Never read a storage-state file, never print one, and never put a username or password in a payload.
 
 When spawning catalog-reconciler, route-discoverer, and test-author, use the **plugin-namespaced names** (`qa-my-app:catalog-reconciler`, `qa-my-app:route-discoverer`, `qa-my-app:test-author`). When spawning browser agents, use the name the dispatch block picks (`qa-page-analyzer` or `qa-page-analyzer-<slug>`); spawning a subagent needs no pre-approval.
-
-If `Catalog present` is `NO`, **stop** and tell the user to run `/qa-my-app:init` first.
 
 The drift report JSON has this shape:
 ```json

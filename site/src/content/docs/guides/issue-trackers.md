@@ -18,7 +18,7 @@ claude mcp add --transport http --scope user github \
   --header "Authorization: Bearer <YOUR_GITHUB_PAT>"
 
 # Jira / Atlassian (HTTP MCP, OAuth in browser via /mcp)
-claude mcp add --transport http --scope user atlassian https://mcp.atlassian.com/v1/sse
+claude mcp add --transport http --scope user atlassian https://mcp.atlassian.com/v2/mcp
 
 # Azure DevOps (stdio MCP, PAT-based)
 claude mcp add --transport stdio --scope user ado \

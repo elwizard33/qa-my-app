@@ -50,7 +50,7 @@ Paths resolve from the project root. For every `storage-state` role, `init` writ
 Playwright process starts with `--storage-state <that role's file>`, so each role gets a browser that is
 already signed in.
 
-If you change `auth_mode` or `auth_storage_state_path` later, delete the browser agent files in `.claude/agents/` (`qa-page-analyzer*.md`, `qa-test-runner*.md`) first, then re-run `/qa-my-app:init`.
+If you change `auth_mode` or `auth_storage_state_path` later, delete the browser agent files in `.claude/agents/` (`qa-page-analyzer*.md`, `qa-test-runner*.md`) first, then run `/qa-my-app:sync` (or `/qa-my-app:init` in a project without `QA-tests/` yet).
 
 ## Check what resolves
 

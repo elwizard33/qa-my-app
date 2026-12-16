@@ -112,6 +112,30 @@ describe("directory policy: no credential handling", () => {
   });
 });
 
+describe("directory policy: one dispatch block", () => {
+  const START = "**Pick the browser agent for each spawn.**";
+  const END = "Never read a storage-state file, never print one, and never put a username or password in a payload.";
+  const block = (s) => {
+    const t = text(join(PLUGIN, "skills", s, "SKILL.md"));
+    const a = t.indexOf(START);
+    const b = t.indexOf(END, a);
+    assert.ok(a !== -1 && b !== -1, `${s}: dispatch block start/end not found`);
+    return t.slice(a, b + END.length);
+  };
+
+  test("the dispatch block is byte-identical in all six browser-dispatching skills", () => {
+    const ref = block("init");
+    for (const s of ["run", "run-all", "verify", "scan", "sync"]) assert.equal(block(s), ref, `${s} differs from init`);
+  });
+
+  test("the dispatch block points recovery at sync, not at a re-run of init", () => {
+    const b = block("init");
+    assert.equal(/re-run \/qa-my-app:init/.test(b), false);
+    for (const id of ["DEF-needs-playwright-", "DEF-no-login-state-", "DEF-missing-role-agent-"]) assert.ok(b.includes(id), id);
+    assert.match(b, /\/qa-my-app:sync/);
+  });
+});
+
 describe("directory policy: dispatch prerequisites", () => {
   test("every skill with the role-dispatch block can run auth-resolve.mjs", () => {
     const bad = [];

@@ -367,7 +367,7 @@ claude mcp add --transport http --scope user github \
   --header "Authorization: Bearer <YOUR_GITHUB_PAT>"
 
 # Jira / Atlassian (HTTP MCP, OAuth in browser via /mcp)
-claude mcp add --transport http --scope user atlassian https://mcp.atlassian.com/v1/sse
+claude mcp add --transport http --scope user atlassian https://mcp.atlassian.com/v2/mcp
 
 # Azure DevOps (stdio MCP, PAT-based)
 claude mcp add --transport stdio --scope user ado \
@@ -589,7 +589,7 @@ There are three `auth_mode` values:
 | `storage-state` | One saved login (`auth_storage_state_path`) is used for every protected route. |
 | `per-role` | A saved login per role, listed in `QA-tests/.qa-catalog/auth.local.json`. `/qa-my-app:init` (Phase 0.5) writes a `qa-page-analyzer-<role>` / `qa-test-runner-<role>` agent pair per role whose Playwright process starts with `--storage-state <that role's file>`. |
 
-To capture a storage state, follow [Playwright's authentication guide](https://playwright.dev/docs/auth): log in once per role and save the state to `QA-tests/.qa-catalog/state/<role>.json`. Never commit a saved login. In `per-role` mode `/qa-my-app:init` adds `QA-tests/.qa-catalog/state/` to `.gitignore`; in `storage-state` mode, add your own storage-state file to `.gitignore`. If you change `auth_mode` or `auth_storage_state_path` later, delete the browser agent files in `.claude/agents/` (`qa-page-analyzer*.md`, `qa-test-runner*.md`) and re-run `/qa-my-app:init`.
+To capture a storage state, follow [Playwright's authentication guide](https://playwright.dev/docs/auth): log in once per role and save the state to `QA-tests/.qa-catalog/state/<role>.json`. Never commit a saved login. In `per-role` mode `/qa-my-app:init` adds `QA-tests/.qa-catalog/state/` to `.gitignore`; in `storage-state` mode, add your own storage-state file to `.gitignore`. If you change `auth_mode` or `auth_storage_state_path` later, delete the browser agent files in `.claude/agents/` (`qa-page-analyzer*.md`, `qa-test-runner*.md`) and run `/qa-my-app:sync` (or `/qa-my-app:init` in a project without `QA-tests/` yet).
 
 `auth.local.json` (version 2) maps roles to saved logins:
 
@@ -619,7 +619,7 @@ QA My App is **browser-engine agnostic**. The two browser-driving agents talk to
 | `playwright` *(default)* | `@playwright/mcp` | Chromium, Chrome, Edge, Firefox, WebKit | Local process per spawn | **Default.** Full screenshot / console / network fidelity, cross-browser, isolated local processes. |
 | `chrome-devtools` | `chrome-devtools-mcp` | Chrome / Chrome for Testing only | Local process per spawn | DevTools-grade performance traces, Lighthouse audits, deep network + console. |
 
-**To switch engines:** set `browser_engine` in `/plugin`, then delete the browser agent files in `.claude/agents/` and re-run `/qa-my-app:init` (or edit the `mcpServers:` block in those files and commit). Full per-engine setup, requirements, and caveats live in **[docs/browsers/](docs/browsers/README.md)**:
+**To switch engines:** set `browser_engine` in `/plugin`, then delete the browser agent files in `.claude/agents/` and run `/qa-my-app:sync` (or `/qa-my-app:init` in a project without `QA-tests/` yet) (or edit the `mcpServers:` block in those files and commit). Full per-engine setup, requirements, and caveats live in **[docs/browsers/](docs/browsers/README.md)**:
 
 - [Playwright (default)](docs/browsers/playwright.md)
 - [Chrome DevTools](docs/browsers/chrome-devtools.md)

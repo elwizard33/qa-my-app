@@ -23,11 +23,13 @@ Reworked to pass the Claude plugin directory policy for non-Verified organizatio
 - Bundled scripts no longer start with a `#!` line; they are always run with `node`.
 
 ### Migration
-1. Update the plugin, then delete `.claude/agents/qa-page-analyzer.md` and `qa-test-runner.md` and re-run `/qa-my-app:init`'s agent step (or `/qa-my-app:scan`).
-2. If you used stagehand: delete any agent file containing a `browserbase` block and **rotate your Browserbase API key** — v1.1.3 may have written it into a committed file.
-3. For each protected role, log in to your app yourself and save the browser's storage state (https://playwright.dev/docs/auth) to `QA-tests/.qa-catalog/state/<role>.json`. In `auth.local.json`, replace each role's `username`/`password` with `{ "authMode": "storage-state", "storageStatePath": "QA-tests/.qa-catalog/state/<role>.json" }`. Paths now resolve from the project root, not from `QA-tests/`.
-4. Remove `QA_CRED_*` variables from your shell and CI; they are no longer read.
-5. Login-page "valid credentials" cases now report BLOCKED, as do protected pages on the chrome-devtools engine.
+1. Update the plugin, delete every old browser agent file (`.claude/agents/qa-page-analyzer*.md` and `qa-test-runner*.md`), then run `/qa-my-app:sync` — its pre-check reinstalls the base and per-role agents (use `/qa-my-app:init` only in a project without `QA-tests/` yet). `/qa-my-app:status` flags any v1 agent file you missed.
+2. If you had set `auth_password` or `browserbase_api_key`, clear the stored values via `/plugin` → qa-my-app → Configure.
+3. An `auth_mode` of `shared-credentials` is no longer valid — set it to `storage-state` or `per-role`. Until you do, protected pages are analyzed anonymously and their tasks are reported BLOCKED.
+4. If you used stagehand: delete any agent file containing a `browserbase` block and **rotate your Browserbase API key** — v1.1.3 may have written it into a committed file.
+5. For each protected role, log in to your app yourself and save the browser's storage state (https://playwright.dev/docs/auth) to `QA-tests/.qa-catalog/state/<role>.json`. In `auth.local.json`, replace each role's `username`/`password` with `{ "authMode": "storage-state", "storageStatePath": "QA-tests/.qa-catalog/state/<role>.json" }`. Paths now resolve from the project root, not from `QA-tests/`.
+6. Remove `QA_CRED_*` variables from your shell and CI; they are no longer read.
+7. Login-page "valid credentials" cases now report BLOCKED, as do protected pages on the chrome-devtools engine.
 
 ## [1.1.3] — 2026-11-04
 

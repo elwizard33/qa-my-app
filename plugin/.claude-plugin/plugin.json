@@ -96,7 +96,7 @@
     "auth_storage_state_path": {
       "type": "file",
       "title": "Playwright storageState file",
-      "description": "Path to a Playwright storageState JSON (cookies + localStorage) captured after you log in yourself. Used when auth_mode is storage-state. Loaded by the browser agent's Playwright process; QA My App never reads it. Keep it gitignored — it is a live session.",
+      "description": "Path to a Playwright storageState JSON (cookies + localStorage) captured after you log in yourself. Used when auth_mode is storage-state. Use a project-relative path such as QA-tests/.qa-catalog/state/app.json: it is written into the committed browser agents and resolved from the project root. Loaded by the browser agent's Playwright process; QA My App never reads it. Keep it gitignored — it is a live session.",
       "default": ""
     },
     "default_role": {

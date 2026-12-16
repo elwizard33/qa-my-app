@@ -267,3 +267,33 @@ describe("verify-result.mjs", () => {
     sh.cleanup();
   });
 });
+
+describe("verify-result.mjs: the dispatch block's BLOCKED result.md", () => {
+  test("the template the orchestrator writes for an unspawned task passes the gate", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { SCRIPTS } = await import("./helpers.mjs");
+    const skill = readFileSync(join(SCRIPTS, "..", "skills", "run", "SKILL.md"), "utf8");
+    const m = skill.match(/\*\*Fallback\.\*\*[\s\S]*?```markdown\n([\s\S]*?)\n\s*```/);
+    assert.ok(m, "BLOCKED result.md template not found in the run skill's dispatch block");
+    const md = m[1]
+      .split("\n")
+      .map((l) => l.replace(/^ {2}/, ""))
+      .join("\n")
+      .replaceAll("<taskId>", "T05-admin-users")
+      .replaceAll("<taskFile>", "QA-tests/tasks/T05-admin-users.md")
+      .replaceAll("<route>", "/admin/users")
+      .replaceAll("<ISO-8601>", "2026-12-16T10:00:00Z")
+      .replaceAll("<runId>", "2026-12-16T10-00-00Z")
+      .replaceAll("<role>", "admin")
+      .replaceAll("<note>", "no browser agent for role admin — run /qa-my-app:sync")
+      .replaceAll("<DEF id>", "DEF-missing-role-agent-admin");
+    const p = project();
+    const { status, json } = runJson("verify-result.mjs", [taskDir(p, md, "T05-admin-users")], { cwd: p.dir });
+    assert.equal(status, 0, JSON.stringify(json.issues));
+    assert.equal(json.parsed.result, "BLOCKED");
+    assert.equal(json.parsed.blockedCount, 1);
+    assert.deepEqual(json.parsed.defects, ["DEF-missing-role-agent-admin"]);
+    p.cleanup();
+  });
+});
