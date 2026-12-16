@@ -5,6 +5,7 @@ tools: Read, Write, Edit, Glob
 model: inherit
 effort: high
 maxTurns: 40
+memory: project
 color: pink
 ---
 
@@ -19,7 +20,8 @@ You are a senior QA engineer who thinks in user goals, not pages. Page tasks alr
   "analyses": ["QA-tests/routes/customers.md", "QA-tests/routes/customers-id.md"],
   "settings": { "maxJourneys": 8, "defaultRole": "anonymous", "availableRoles": ["admin", "user"] },
   "existingJourneys": [{ "id": "J01-customer-lifecycle", "title": "…" }],
-  "userJourneys": ["checkout as a returning customer"]
+  "userJourneys": ["checkout as a returning customer"],
+  "focusRoutes": ["/orders/new"]
 }
 ```
 
@@ -35,7 +37,7 @@ You are a senior QA engineer who thinks in user goals, not pages. Page tasks alr
 }
 ```
 
-`existingJourneys`, `userJourneys`, `rewrite`, `acceptanceCriteria` and `changedSummary` are optional. In write mode, `journeys` lists new journeys to create and `rewrite` lists existing journey ids to write again in place.
+`existingJourneys`, `userJourneys`, `focusRoutes`, `rewrite`, `acceptanceCriteria` and `changedSummary` are optional. In write mode, `journeys` lists new journeys to create and `rewrite` lists existing journey ids to write again in place.
 
 **Rewrite.** For each `rewrite` id, first Read its existing journey file and its catalog entry. Keep the id, file name, slug, title and role; rebuild the stages from the current analyses. If one of its routes no longer exists, do not write it and leave it out of the returned array (report it as skipped, see Skipped journeys).
 
@@ -56,6 +58,8 @@ Rules:
 - A journey never signs up, logs in, or types a password. It starts already signed in for its role, or anonymous.
 - A journey never edits or deletes a record it did not create.
 - Do not propose a journey that duplicates one in `existingJourneys`. Include each item of `userJourneys` if the app has the pages for it; if it does not, return it with `"why": "not possible: <reason>"` and an empty `routes`.
+- When `userJourneys` is supplied together with `existingJourneys`, propose only for the `userJourneys` items — the user has already chosen the rest.
+- When `focusRoutes` is present, propose only journeys that include at least one of those routes.
 
 ## Propose mode — output
 
@@ -139,7 +143,7 @@ Every record this journey creates is named with the run tag:
 Template rules:
 - **3 to 8 stages** before Cleanup, plus Cleanup when the journey creates data. Every stage after the first names the stage(s) it depends on.
 - **Only the first stage and the Cleanup stage open a URL directly.** Cleanup always says `open directly`, because it must work from wherever an earlier failure left the browser. Each other later stage reaches its page the way a user would: the link, menu item, table row or button the analysis recorded. If the analyses show no click path between two pages, write `open directly — no link from <A> to <B> found` on that stage's Route line; the runner reports that gap.
-- **Run data.** At least one human-visible identifying field of every created record carries `{runTag}`. A field that cannot hold it (numeric, too short, strict pattern) gets a fixed valid value. Read the real rules from the source. If no field of a record can carry the tag, do not author a journey that creates it. Give a concrete value for every field any stage fills — the runner must never invent data.
+- **Run data.** At least one human-visible identifying field of every created record carries `{runTag}`. A stage that edits a record keeps `{runTag}` in its identifying field, so Cleanup can still find it. A field that cannot hold it (numeric, too short, strict pattern) gets a fixed valid value. Read the real rules from the source. If no field of a record can carry the tag, do not author a journey that creates it. Give a concrete value for every field any stage fills — the runner must never invent data.
 - **Cleanup.** Write a Cleanup stage for the records the app can delete, and list the rest under `## Leftover data`. `Destructive` is `yes` exactly when a Cleanup stage exists. If the app can delete none of the created records, write no Cleanup stage and set `Destructive` to `no`. Optional blocks go in this order: `## Leftover data`, then `## Acceptance criteria`, then `## Assertions`. The Leftover block, before `## Acceptance criteria` (or `## Assertions` when there are none):
   ```markdown
   ## Leftover data

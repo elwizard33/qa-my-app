@@ -22,6 +22,7 @@ allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(node "${CLAU
 | Headless | `${user_config.browser_headless}` |
 | Settle ms | `${user_config.settle_ms}` |
 | Auth mode | `${user_config.auth_mode}` |
+| Max user journeys | `${user_config.max_journeys}` |
 
 ---
 
@@ -33,7 +34,9 @@ This skill is the **supervisor**. It owns the task queue, hands work off to `qa-
 
 ### Phase 0 — Pick which routes / tasks to test
 
-Read `QA-tests/catalog.json`, `QA-tests/tasks/T*.md` and `QA-tests/journeys/J*.md` to build the full universe `[{taskId, taskFile, route, kind}]` — `"kind": "task"` for page tasks, `"kind": "journey"` for journeys (a journey's `route` is its first route; its id is its file name without the extension).
+Read `QA-tests/catalog.json` and `QA-tests/tasks/T*.md` to build the full universe `[{taskId, taskFile, route, kind}]` — `"kind": "task"` for page tasks, `"kind": "journey"` for journeys. Journeys come from `catalog.journeys` only: one per entry, with its `id`, its `file` as `taskFile`, and its first route as `route`. A file in `QA-tests/journeys/J*.md` with no catalog entry is never run.
+
+**Journeys off.** When `${user_config.max_journeys}` is `0`, journeys are off: the universe holds no journeys. If the filter names journeys (`journeys` or a `J…` id), tell the user journeys are off and that `/qa-my-app:run <id>` still runs one.
 
 **If `$ARGUMENTS` is non-empty**, resolve it directly — no prompt:
 - `T01,T03,J02` or `T01 T03 J02` → exactly those task and journey ids.
@@ -51,11 +54,11 @@ Read `QA-tests/catalog.json`, `QA-tests/tasks/T*.md` and `QA-tests/journeys/J*.m
 > - [x] `/customers/:id` — 3 tasks
 > - [x] `/orders` — 5 tasks
 > - … (one row per route in catalog.json)
-> - [x] Journeys — <N> user journeys
+> - [x] Journeys — <N> user journeys   (only when the universe has journeys)
 > - [ ] Re-run only failing tasks from last run
 > - [ ] Re-run only tasks whose source changed
 
-Default every route to **checked**. The Journeys row is checked by default too; unchecking it runs page tasks only. Journeys are included whole when checked, whichever routes are selected. If the user picks one of the two bottom options, ignore the per-route selection and apply the corresponding filter instead.
+Default every route to **checked**. The Journeys row is checked by default too; unchecking it runs page tasks only. Omit the Journeys row when the universe has no journeys (none in the catalog, or journeys are off). Journeys are included whole when checked, whichever routes are selected. If the user picks one of the two bottom options, ignore the per-route selection and apply the corresponding filter instead.
 
 Build the **work list** `tasks = [{ taskId, taskFile, route, kind, seq, status: "pending", attempt: 0, runTags: [] }]`, page tasks first and journeys after them; `seq` is the item's 1-based position in this list (it never changes during the run).
 
@@ -214,7 +217,7 @@ Repeat:
    The script returns a single-line JSON `{ taskId, valid, issues, warnings, parsed }` (exit 0/1) and is the authority on schema validity (header fields, `PASS|FAIL|BLOCKED` verdicts, screenshot resolution, defect ids). Trust its `valid` flag and `issues` — do not re-validate `result.md` yourself. Keep `warnings` (e.g. `PASS with console errors`, identical/blank captures) — it sets the vision depth in the next step.
 
 6. **Vision spot-check the batch.** Mechanical verification proves the files exist; it cannot prove the pixels agree with the verdict. Apply the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md):
-   - Image set per verified task: every screenshot referenced by a FAIL/BLOCKED TC section; for a PASS task, its last embedded screenshot; for any task whose step-5 JSON carried `warnings`, also its first embedded screenshot. For a journey: every FAIL/BLOCKED stage's screenshot, the last stage's, and the Cleanup stage's.
+   - Image set per verified task: every screenshot referenced by a FAIL/BLOCKED TC section; for a PASS task, its last embedded screenshot; for any task whose step-5 JSON carried `warnings`, also its first embedded screenshot. For a journey (`| Kind | journey |`), use the contract's journey image set: each FAIL stage's screenshots, each stage BLOCKED for a reason other than a dependency, the last attempted stage's and the Cleanup stage's — a stage marked `depends on TC-NN` and a result BLOCKED before any stage need no image and are never a mismatch.
    - **≤ 12 images in the batch** → `Read` them yourself in the supervisor and compare each against the claim in `result.md` (toast text, new row, error banner, correct route — never a blank/loader/login-wall frame unless the task expects it).
    - **> 12 images** → fan out `Agent(qa-my-app:result-reviewer)` in batches up to `parallel_test_runners` with payload `{ "runRoot": "<runRoot>", "mode": "standard", "warningsByTask": {...from step 5...}, "tasks": [{ "taskId", "dir", "verdict" }] }`. Each returns one JSON line of `[{"taskId","verdict":"confirmed|mismatch","imagesReviewed":N,"mismatches":[...]}]`.
    - A `mismatch` is handled exactly like an invalid result in step 7 below — including its `vision: <file> — <note>` lines in `verificationIssues`.

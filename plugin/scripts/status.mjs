@@ -183,7 +183,7 @@ if (!catalogInfo) {
   );
   out.push(`  ✓ ${catalogInfo.tasks} task(s) authored`);
   if (catalogInfo.journeys > 0) {
-    out.push(`  ✓ ${catalogInfo.journeys} journey(s) (${catalogInfo.journeysWithData} create and clean up data)`);
+    out.push(`  ✓ ${catalogInfo.journeys} journey(s) (${catalogInfo.journeysWithData} create data)`);
   }
   if (catalogInfo.generatedAt) out.push(`    generated: ${catalogInfo.generatedAt}`);
 }

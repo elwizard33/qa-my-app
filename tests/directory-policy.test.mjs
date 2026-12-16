@@ -248,7 +248,8 @@ describe("journeys: runner and task data", () => {
   test("the runner journey mode is hardened: own records only, tag checks, run tags not run ids", () => {
     const r = runner();
     assert.match(r, /select-all or bulk delete/);
-    assert.match(r, /does not start with `QA-`/);
+    assert.match(r, /`QA-` \+ 4 digits \+ `-` \+ 6 digits \+ `-` \+ 4 digits/);
+    assert.equal(r.includes("does not start with `QA-`"), false);
     assert.match(r, /never edit or delete a record you did not create/);
     assert.match(r, /verbatim/);
     assert.equal(r.includes("<runId>@"), false);
@@ -359,5 +360,66 @@ describe("journeys: running skills", () => {
 
   test("run retry uses a fresh run tag", () => {
     assert.match(skill("run"), /previousRunTags.*attempt-1 tag/s);
+  });
+});
+
+describe("journeys: final review fixes", () => {
+  const skill = (s) => text(join(PLUGIN, "skills", s, "SKILL.md"));
+  const agent = (a) => text(join(PLUGIN, "agents", `${a}.md`));
+
+  test("the spot-check contract exempts dependency-BLOCKED journey stages from image evidence", () => {
+    const c = agent("result-reviewer");
+    assert.match(c, /\| Kind \| journey \|/);
+    assert.match(c, /depends on TC-NN/);
+    assert.match(c, /never a mismatch/);
+    assert.match(c, /Blocked before any TC/);
+    for (const s of ["run", "run-all", "verify"]) assert.match(skill(s), /depends on TC-NN/, s);
+  });
+
+  test("verify builds a seq-numbered work list and a task queue", () => {
+    const v = skill("verify");
+    assert.match(v, /\{ taskId, taskFile, route, kind, seq, status, attempt, runTags: \[\] \}/);
+    assert.match(v, /task-queue\.json/);
+    assert.match(v, /run-tag\.mjs" "<runId>" <seq> --attempt <attempt>/);
+    assert.match(v, /affectedJourneys` is non-empty/);
+  });
+
+  test("sync appends proposals and offers journeys once to catalogs without a journeys key", () => {
+    const s = skill("sync");
+    assert.match(s, /append/i);
+    assert.match(s, /no `journeys` key/);
+    assert.match(s, /"journeys": \[\]/);
+    assert.match(s, /"focusRoutes"/);
+    assert.match(skill("init"), /sync appends/i);
+  });
+
+  test("the runner matches runTagLower, substitutes {runId}, and synthesizes data only for page tasks", () => {
+    const r = agent("qa-test-runner");
+    assert.match(r, /contains the exact `runTag` or `runTagLower`/);
+    assert.match(r, /\{runId\}/);
+    assert.match(r, /page tasks only/);
+  });
+
+  test("journey-author declares memory, keeps the tag on edits, and honours focusRoutes and userJourneys", () => {
+    const j = agent("journey-author");
+    assert.match(j.split("---")[1], /^memory: project$/m);
+    assert.match(j, /"focusRoutes"/);
+    assert.match(j, /keeps `\{runTag\}` in its identifying field/);
+    assert.match(j, /propose only for the `userJourneys` items/);
+  });
+
+  test("run-all and run take journeys from the catalog, and max_journeys 0 turns them off", () => {
+    const r = skill("run-all");
+    assert.match(r, /catalog\.journeys/);
+    assert.match(r, /no catalog entry is never run/);
+    assert.match(r, /Omit the Journeys row/);
+    assert.match(skill("run"), /catalog\.journeys/);
+    assert.match(skill("run"), /failed-verification/);
+    const desc = JSON.parse(text(join(PLUGIN, ".claude-plugin", "plugin.json"))).userConfig.max_journeys.description;
+    assert.match(desc, /not proposed, rewritten or run/);
+  });
+
+  test("the changelog migration tells existing projects how to get journeys", () => {
+    assert.match(readFileSync(join(ROOT, "CHANGELOG.md"), "utf8"), /it proposes them once/);
   });
 });

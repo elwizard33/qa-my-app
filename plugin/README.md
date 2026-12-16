@@ -24,7 +24,7 @@ It ships no hooks and no remote servers, and sends nothing anywhere except to th
 
 ## User journeys
 
-A journey follows one user goal across several pages in a single browser session, for example create a record, find it in the list, edit it and remove it. `/qa-my-app:init` proposes journeys and asks once before writing them to `QA-tests/journeys/`. Every record a run creates carries a run tag, and a journey's last stage deletes only tagged records through the app's own delete. Journeys never sign up or log in. Set the `max_journeys` setting to 0 to turn them off.
+A journey follows one user goal across several pages in a single browser session, for example create a record, find it in the list, edit it and remove it. `/qa-my-app:init` proposes journeys and asks once before writing them to `QA-tests/journeys/`. Every record a run creates carries a run tag, and a journey's last stage deletes only tagged records through the app's own delete. Journeys never sign up or log in. Set the `max_journeys` setting to 0 to turn them off. In a project set up before journeys existed, run `/qa-my-app:sync` once to get them proposed.
 
 ## Logged-in pages
 

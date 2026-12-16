@@ -136,7 +136,7 @@ describe("status.mjs (v2)", () => {
     const { json } = runJson("status.mjs", ["--json"], { cwd: p.dir });
     assert.equal(json.catalog.journeys, 2);
     assert.equal(json.catalog.journeysWithData, 1);
-    assert.match(run("status.mjs", [], { cwd: p.dir }).stdout, /✓ 2 journey\(s\) \(1 create and clean up data\)/);
+    assert.match(run("status.mjs", [], { cwd: p.dir }).stdout, /✓ 2 journey\(s\) \(1 create data\)/);
 
     p.json("QA-tests/catalog.json", base);
     assert.equal(runJson("status.mjs", ["--json"], { cwd: p.dir }).json.catalog.journeys, 0);

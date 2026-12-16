@@ -130,7 +130,7 @@
     "max_journeys": {
       "type": "number",
       "title": "Max user journeys",
-      "description": "Upper bound on multi-page user journeys the journey-author writes (create a record, find it, edit it, remove it). 0 disables journeys.",
+      "description": "Upper bound on multi-page user journeys the journey-author writes (create a record, find it, edit it, remove it). 0 turns journeys off: they are not proposed, rewritten or run by run-all and verify (/qa-my-app:run J01 still runs one).",
       "default": 8,
       "min": 0,
       "max": 30

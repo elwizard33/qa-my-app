@@ -106,11 +106,14 @@ Spawn the **`catalog-reconciler`** subagent with the drift report. It returns a 
 - Update `QA-tests/.qa-catalog/fingerprints.json`.
 
 ### Phase 3.5 — Journeys
-Run this after the routes and tasks part of the catalog, `QA-tests/routes/*.md` and the fingerprints are updated, because `journey-author` reads them. Write the top-level `journeys` array of `QA-tests/catalog.json` and the Journeys table of `catalog.md` last.
-- **Delete and rewrite** (when the catalog has `journeys`; these do not depend on `${user_config.max_journeys}`):
-  - A journey whose `routes` include a route that was removed entirely is deleted: remove its `QA-tests/journeys/<id>.md` file and its catalog entry, and report it.
-  - Every other journey whose `routes` include a rescanned route is rewritten: spawn `qa-my-app:journey-author` once with `"mode": "write"`, the catalog, every `QA-tests/routes/*.md` analysis, an empty `"journeys"` list and `"rewrite"` set to those journey ids. Replace their catalog entries with what it returns. Entries with a `skipped` reason are not stored in the catalog — tell the user each one with its reason; a rewritten journey that comes back skipped is removed from the catalog and its file deleted, and reported under removed journeys.
-- **Propose new** (only when new routes were discovered AND `${user_config.max_journeys}` is greater than `0`, whether or not the catalog already has journeys): run `/qa-my-app:init` Phase 4.5 once (propose, ask once, write, record) with the remaining journeys as `existingJourneys`, so only journeys that involve the new routes are proposed. Pass `settings.maxJourneys` = `${user_config.max_journeys}` minus the number of journeys remaining after the delete and rewrite steps; if that is 0 or less, skip proposing. Existing journeys are never trimmed when the setting is lowered.
+Run this after the routes and tasks part of the catalog, `QA-tests/routes/*.md` and the fingerprints are updated, because `journey-author` reads them. This phase runs even when the drift report is empty (a catalog with no `journeys` key still gets its one proposal). Write the top-level `journeys` array of `QA-tests/catalog.json` and the Journeys table of `catalog.md` last.
+- **Delete** (when the catalog has `journeys`, whatever `${user_config.max_journeys}` is): a journey whose `routes` include a route that was removed entirely is deleted — remove its `QA-tests/journeys/<id>.md` file and its catalog entry, and report it. If the file cannot be deleted (not permitted, or the delete fails), say so; it is harmless, because only journeys listed in the catalog are ever run.
+- **Rewrite** (when the catalog has `journeys` and `${user_config.max_journeys}` is greater than `0`; `0` means journeys are off, so nothing is rewritten): every other journey whose `routes` include a rescanned route is rewritten — spawn `qa-my-app:journey-author` once with `"mode": "write"`, the catalog, every `QA-tests/routes/*.md` analysis, an empty `"journeys"` list and `"rewrite"` set to those journey ids. Replace their catalog entries with what it returns. Entries with a `skipped` reason are not stored in the catalog — tell the user each one with its reason; a rewritten journey that comes back skipped is removed from the catalog and its file deleted (same rule as above if the delete fails), and reported under removed journeys.
+- **Propose** (only when `${user_config.max_journeys}` is greater than `0`). Run `/qa-my-app:init` Phase 4.5 once (propose, ask once, write, record) in either of these cases:
+  - **New routes were discovered** (whether or not the catalog already has journeys): pass the remaining journeys as `existingJourneys` and add `"focusRoutes": ["<new route paths>"]` to the propose payload, so only journeys that include a new route are proposed.
+  - **The catalog has no `journeys` key at all** (it was written before journeys existed), even if no route changed: propose for the whole app, with no `focusRoutes` and an empty `existingJourneys`. If the user picks **Skip journeys**, or nothing is proposed, write `"journeys": []` so this is not asked again on every sync. When both cases apply, use this one.
+
+  Pass `settings.maxJourneys` = `${user_config.max_journeys}` minus the number of journeys remaining after the delete and rewrite steps; if that is 0 or less, skip proposing. In sync, Phase 4.5's **Record** step **appends** the returned entries to the existing `journeys` array (and rows to the Journeys table) — it never replaces the journeys already there. Existing journeys are never trimmed when the setting is lowered.
 
 ### Phase 4 — Summary
 - `~ N` routes updated
@@ -120,4 +123,4 @@ Run this after the routes and tasks part of the catalog, `QA-tests/routes/*.md` 
 - `~ J` journey(s) rewritten, `+ A` new
 - `- R` journey(s) removed (their route is gone)
 
-If nothing changed, print "Catalog is up to date." and exit.
+If nothing changed (no route, task or journey change, and no journey question asked), print "Catalog is up to date." and exit.

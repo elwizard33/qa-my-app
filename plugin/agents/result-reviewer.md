@@ -24,6 +24,14 @@ For each task in the payload:
 - Task listed in `warningsByTask` (suspicious-verdict signals from `verify-result.mjs`) → additionally its **first** embedded screenshot.
 - Mode `deep` → every embedded screenshot in `result.md`.
 
+**Journey results** (header row `| Kind | journey |`) replace the first two rules with these:
+
+- The image set is: every screenshot of each `FAIL` stage; every screenshot of each stage `BLOCKED` for a reason other than a dependency; the last attempted stage's screenshot; and the Cleanup stage's screenshot.
+- A stage `BLOCKED` with the line `- Blocked: depends on TC-NN` was never attempted, so it has no screenshot. It needs no image and is never a mismatch — review the stage it depends on instead.
+- A result `BLOCKED` before any stage (the orchestrator's dispatch fallback, or the runner's **Blocked before any TC** path) has no screenshots and needs none; it is never a `missing evidence` mismatch.
+
+The `warningsByTask` and `deep` rules apply to journeys unchanged.
+
 Image references are relative to the task's result directory. Read them with `Read` — it renders images natively.
 
 ### 2. Adjudicate each image against its claim
@@ -40,7 +48,7 @@ Do not demand pixel-perfect staging: a modal still mid-fade or a toast caught on
 ### 3. Return a verdict per task
 
 - `confirmed` — every reviewed image is consistent with its claim.
-- `mismatch` — any image contradicts its claim, is unreadable/blank, is missing when expected, or expected evidence does not exist.
+- `mismatch` — any image contradicts its claim, is unreadable/blank, is missing when expected, or expected evidence does not exist. Evidence the journey rules above exempt is never expected.
 
 ## Input
 
