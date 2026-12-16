@@ -245,6 +245,17 @@ describe("journeys: runner and task data", () => {
     assert.match(r, /never delete a record whose visible name does not contain/i);
   });
 
+  test("the runner journey mode is hardened: own records only, tag checks, run tags not run ids", () => {
+    const r = runner();
+    assert.match(r, /select-all or bulk delete/);
+    assert.match(r, /does not start with `QA-`/);
+    assert.match(r, /never edit or delete a record you did not create/);
+    assert.match(r, /verbatim/);
+    assert.equal(r.includes("<runId>@"), false);
+    assert.equal(r.includes("carrying the run id"), false);
+    assert.match(r, /never invent one/);
+  });
+
   test("the task template names created records with the run tag", () => {
     const a = text(join(PLUGIN, "agents", "test-author.md"));
     assert.match(a, /\{runTag\}/);
