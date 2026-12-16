@@ -26,7 +26,7 @@ allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/s
 
 If `Catalog present` is `NO`, **stop** and tell the user to run `/qa-my-app:init` first. Check this before the pre-check below, so a project without a catalog is left untouched for init.
 
-**Browser-agent pre-check.** Before spawning any browser agent (each step only creates what is missing — never overwrite an existing file):
+**Browser-agent pre-check.** Always run this pre-check first, even when there is no drift — it is how this skill repairs missing or deleted browser agents. Each step only creates what is missing — never overwrite an existing file:
 1. If `.claude/agents/qa-page-analyzer.md` or `.claude/agents/qa-test-runner.md` is missing, run `mkdir -p .claude/agents`, read the matching template from `${CLAUDE_PLUGIN_ROOT}/agents/` and write it. To each file you just created, apply `/qa-my-app:init` Phase 0's `${user_config.browser_engine}` `mcpServers` block and, if `${user_config.auth_mode}` is `storage-state`, its **Saved login for `storage-state` mode** paragraph.
 2. If `${user_config.auth_mode}` is `per-role`, run `/qa-my-app:init` Phase 0.5 steps 1–5, whether or not the base files existed: they create the login map and the gitignore lines only if missing, then write every missing `qa-page-analyzer-<slug>` / `qa-test-runner-<slug>` pair with its `--storage-state` args.
 
@@ -36,9 +36,9 @@ If `Catalog present` is `NO`, **stop** and tell the user to run `/qa-my-app:init
 3. **`${user_config.browser_engine}` is `chrome-devtools`** (role not anonymous) → **Fallback** with note `logged-in testing needs browser_engine: playwright` and `DEF-needs-playwright-<slug>`.
 4. **`${user_config.auth_mode}` is `per-role`.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run and look the role up in its `roles`. No entry, or `authMode` `none` → `<base>`, `loginState` `"none"`. A `storage-state` entry:
    - `resolved: false` → **Fallback** with the entry's `reason` as the note and `DEF-no-login-state-<slug>`. Never spawn a per-role agent whose login file is missing or whose name collides.
-   - `.claude/agents/<base>-<slug>.md` is missing, or Grep finds no `--storage-state` in it (Grep the agent file — never the storage-state file) → **Fallback** with note `no browser agent for role <role> — run /qa-my-app:sync` and `DEF-missing-role-agent-<slug>`.
+   - `.claude/agents/<base>-<slug>.md` is missing, or its frontmatter `args:` line has no quoted `"--storage-state"` entry (Grep the agent file for `args:.*"--storage-state"` — a mention in the body prose does not count; never open the storage-state file) → **Fallback** with note `no browser agent for role <role> — run /qa-my-app:sync` and `DEF-missing-role-agent-<slug>`.
    - Otherwise → `<base>-<slug>`, `loginState` `"storage-state"`.
-5. **`${user_config.auth_mode}` is `storage-state`.** Grep `.claude/agents/<base>.md` for `--storage-state`. Found → `<base>`, `loginState` `"storage-state"`. Not found → **Fallback** with note `browser agent predates saved logins — delete .claude/agents/qa-page-analyzer.md and qa-test-runner.md, then run /qa-my-app:sync` and `DEF-missing-role-agent-<slug>`.
+5. **`${user_config.auth_mode}` is `storage-state`.** Grep `.claude/agents/<base>.md` for `args:.*"--storage-state"` (the quoted entry on its frontmatter `args:` line, not a mention in the body prose). Found → `<base>`, `loginState` `"storage-state"`. Not found → **Fallback** with note `browser agent predates saved logins — delete .claude/agents/qa-page-analyzer.md and qa-test-runner.md, then run /qa-my-app:sync (and make sure auth_storage_state_path is set)` and `DEF-missing-role-agent-<slug>`.
 6. **Any other `auth_mode`** (`none` or empty) → `<base>`, `loginState` `"none"`.
 
 **Fallback.** Tell the user each distinct note once.

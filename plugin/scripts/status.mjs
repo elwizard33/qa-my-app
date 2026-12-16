@@ -86,6 +86,14 @@ if (authMap.present && !authMap.error) {
   }
 }
 
+// True only when the agent's frontmatter has an mcpServers `args:` entry with the
+// quoted "--storage-state" flag. The v2 templates mention --storage-state in their
+// body prose, so a whole-file match would pass for an agent that loads no login.
+function loadsSavedLogin(body) {
+  const fm = body.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  return !!fm && /^\s*args:.*"--storage-state"/m.test(fm[1]);
+}
+
 const RECOVER = "run /qa-my-app:sync (or /qa-my-app:init in a project without QA-tests/ yet)";
 
 // One warning per agent file, most serious first:
@@ -111,7 +119,7 @@ if (existsSync(agentsDir)) {
       );
     } else if (/^(qa-page-analyzer|qa-test-runner)(-.+)?\.md$/.test(name) && !body.includes("loginState")) {
       warnings.push(`${file} is a v1 browser agent — delete it and run /qa-my-app:sync`);
-    } else if (needsStorageState.has(name) && !body.includes("--storage-state")) {
+    } else if (needsStorageState.has(name) && !loadsSavedLogin(body)) {
       warnings.push(`${file} does not load a saved login — delete it and run /qa-my-app:sync`);
     }
   }

@@ -1,6 +1,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { project, run, runJson } from "./helpers.mjs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { project, run, runJson, SCRIPTS } from "./helpers.mjs";
 
 const AUTH = "QA-tests/.qa-catalog/auth.local.json";
 
@@ -66,6 +68,41 @@ describe("status.mjs (v2)", () => {
     assert.deepEqual(json.warnings, [
       ".claude/agents/qa-test-runner-admin.md does not load a saved login — delete it and run /qa-my-app:sync",
     ]);
+    p.cleanup();
+  });
+
+  test("the real runner template (prose mentions --storage-state, args do not) is flagged for a storage-state role", () => {
+    const p = project();
+    p.json(AUTH, {
+      version: 2,
+      roles: { admin: { authMode: "storage-state", storageStatePath: "QA-tests/.qa-catalog/state/admin.json" } },
+    });
+    const tpl = readFileSync(join(SCRIPTS, "..", "agents", "qa-test-runner.md"), "utf8");
+    assert.match(tpl, /--storage-state/, "template prose should mention the flag");
+    p.file(".claude/agents/qa-test-runner-admin.md", tpl.replace(/^name: qa-test-runner$/m, "name: qa-test-runner-admin"));
+    const { json } = runJson("status.mjs", ["--json"], { cwd: p.dir });
+    assert.deepEqual(json.warnings, [
+      ".claude/agents/qa-test-runner-admin.md does not load a saved login — delete it and run /qa-my-app:sync",
+    ]);
+    p.cleanup();
+  });
+
+  test("the real runner template with --storage-state in its args is not flagged", () => {
+    const p = project();
+    p.json(AUTH, {
+      version: 2,
+      roles: { admin: { authMode: "storage-state", storageStatePath: "QA-tests/.qa-catalog/state/admin.json" } },
+    });
+    const tpl = readFileSync(join(SCRIPTS, "..", "agents", "qa-test-runner.md"), "utf8")
+      .replace(/^name: qa-test-runner$/m, "name: qa-test-runner-admin")
+      .replace(
+        /^(\s*)args: \["-y", "@playwright\/mcp@0\.0\.78"\]$/m,
+        '$1args: ["-y", "@playwright/mcp@0.0.78", "--isolated", "--storage-state", "QA-tests/.qa-catalog/state/admin.json"]',
+      );
+    assert.match(tpl, /"--isolated", "--storage-state"/);
+    p.file(".claude/agents/qa-test-runner-admin.md", tpl);
+    const { json } = runJson("status.mjs", ["--json"], { cwd: p.dir });
+    assert.deepEqual(json.warnings, []);
     p.cleanup();
   });
 
