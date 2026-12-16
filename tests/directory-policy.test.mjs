@@ -62,3 +62,23 @@ describe("directory policy: no inline shell", () => {
     assert.equal(status.includes("Bash(test *)"), false);
   });
 });
+
+describe("directory policy: no remote browser engine", () => {
+  test("no stagehand or browserbase text outside status.mjs", () => {
+    const hits = TEXT_FILES.filter(
+      (f) => rel(f) !== "scripts/status.mjs" && /stagehand|browserbase/i.test(text(f)),
+    );
+    assert.deepEqual(hits.map(rel), []);
+  });
+
+  test("no userConfig for a Browserbase key and no .mcp.json", () => {
+    const manifest = JSON.parse(text(join(PLUGIN, ".claude-plugin", "plugin.json")));
+    assert.equal(manifest.userConfig.browserbase_api_key, undefined);
+    assert.equal(existsSync(join(PLUGIN, ".mcp.json")), false);
+  });
+
+  test("no markdown link climbs out of plugin/", () => {
+    const hits = TEXT_FILES.filter((f) => f.endsWith(".md") && /\]\((\.\.\/)+docs\//.test(text(f)));
+    assert.deepEqual(hits.map(rel), []);
+  });
+});

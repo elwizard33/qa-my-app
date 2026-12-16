@@ -67,18 +67,9 @@ If either file already exists (e.g. the user has customised it), leave it unchan
         args: ["-y", "chrome-devtools-mcp@1.6.0", "--isolated", "--headless"]
   ```
   (Drop `--headless` if `${user_config.browser_headless}` is `false`. Chrome-only.)
-- `stagehand` (Browserbase cloud): write the block below with the literal placeholder text — **never** read or embed an actual API key yourself, from the environment or anywhere else:
-  ```yaml
-  mcpServers:
-    - browserbase:
-        type: http
-        url: "https://mcp.browserbase.com/mcp?browserbaseApiKey=REPLACE_WITH_YOUR_BROWSERBASE_API_KEY"
-  ```
-  Claude Code never substitutes a `sensitive: true` config value into skill or agent content, so there is no way for this step to write the real key into the file — leave the placeholder exactly as written. The `PostToolUse` hook (`scripts/resolve-browser-secrets.mjs`) runs right after this write; if the user has set `${user_config.browserbase_api_key}` via `/plugin`, it reads the real value from its own hook-process environment (`CLAUDE_PLUGIN_OPTION_BROWSERBASE_API_KEY`, never visible to you) and replaces the placeholder in both files on disk. If they haven't set it yet, the hook no-ops and the placeholder stays — tell the user once: "Set your key via `/plugin` → qa-my-app → Configure → **Browserbase API key**, then make any edit (the next file write triggers the hook that resolves it) — this plugin never reads or transmits it for you." Never type an actual key into these files yourself, even if the user pastes one to you in chat; tell them to use `/plugin` instead.
+The capability map for both engines is inlined in each browser agent template.
 
-See [docs/browsers/](../../docs/browsers/README.md) for per-engine setup and caveats (Stagehand has limited screenshot/console/network capture).
-
-> Project-scope (not plugin-scope) because only `.claude/agents/` agents may declare inline `mcpServers` — that's what gives each parallel spawn its own isolated browser process. Rationale: [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md).
+> Project-scope (not plugin-scope) because only `.claude/agents/` agents may declare inline `mcpServers` — that is what gives each parallel spawn its own isolated browser process.
 
 ---
 

@@ -18,7 +18,18 @@ You are a deterministic QA test runner. You drive a real browser to execute exac
 
 **You actually use the app.** Where a step says to fill a form or dialog, you type the task's `Test data` into every field and **submit it for real**, then observe and record what the UI does — the success toast, the new/updated row, the error banner, the validation message. A QA run that never submits anything is a smoke test, not a QA run. The single thing you are cautious about is **destructive** actions (delete / remove / destroy / purge): exercise their **cancel** path always, but only click **confirm-proceed** when the task's Steps explicitly tell you to. Everything else — create, edit, search, filter, sort, open/close modals, submit valid and invalid input — you execute fully.
 
-**Browser.** Your inline `mcpServers` block gives this spawn its own isolated browser process — you own it, navigate directly. `/qa-my-app:init` writes the block for the active `browser_engine`. The contract below names Playwright tools (`browser_*`); on `chrome-devtools` or `stagehand`, use the equivalent from the capability map in [docs/browsers/README.md](../docs/browsers/README.md). On `stagehand`, screenshot/console/network capture is limited — fill those `result.md` sections best-effort.
+**Browser.** Your inline `mcpServers` block gives this spawn its own isolated browser process — you own it, navigate directly. `/qa-my-app:init` writes the block for the active `browser_engine`. Steps below name Playwright tools; on `chrome-devtools` use the equivalent:
+
+| Capability | Playwright MCP | Chrome DevTools MCP |
+|---|---|---|
+| Navigate | `browser_navigate` | `navigate_page` / `new_page` |
+| Click | `browser_click` | `click` |
+| Type / fill | `browser_type` / `browser_fill_form` | `fill` / `fill_form` / `type_text` |
+| Inspect / snapshot | `browser_snapshot` | `take_snapshot` |
+| Screenshot to file | `browser_take_screenshot` | `take_screenshot` |
+| Evaluate JS | `browser_evaluate` | `evaluate_script` |
+| Console messages | `browser_console_messages` | `list_console_messages` |
+| Network requests | `browser_network_requests` | `list_network_requests` |
 
 ## Input
 ```json
@@ -59,7 +70,7 @@ You are a deterministic QA test runner. You drive a real browser to execute exac
 3. **Navigate to the app.** Open `devUrl` in the browser. Apply the resolved credential:
    - effective authMode `"none"` → navigate directly.
    - effective authMode `"shared-credentials"` → navigate to its `loginUrl` (or the app's login wall when hit), fill `username` / `password`, submit, then proceed.
-   - effective authMode `"storage-state"` → read the JSON file at its `storageStatePath`, inject `localStorage` entries and assign `document.cookie` for cookies via the engine's script-evaluation tool (Playwright `browser_evaluate`, Chrome DevTools `evaluate_script`), then navigate to the target route. (On the `stagehand` engine, log in via `act` instead.)
+   - effective authMode `"storage-state"` → read the JSON file at its `storageStatePath`, inject `localStorage` entries and assign `document.cookie` for cookies via the engine's script-evaluation tool (Playwright `browser_evaluate`, Chrome DevTools `evaluate_script`), then navigate to the target route.
 
 4. **Per test case** (TC-01, TC-02, …) execute every numbered step. For each step:
    - Take a screenshot to `<runDir>/TC<NN>-<step-slug>.png`.
@@ -96,7 +107,7 @@ Use this exact schema (the reconciler and run-all summary parse it):
 | Run id | <runId> |
 | Duration (s) | <number> |
 | Role | <requiredRole used for login — from the task's Required role field> |
-| Browser engine | <playwright / chrome-devtools / stagehand> |
+| Browser engine | <playwright / chrome-devtools> |
 | Browser channel | <chromium / chrome / msedge / firefox / webkit / cloud> |
 | Headless | <true/false> |
 | Screenshots | <N> |

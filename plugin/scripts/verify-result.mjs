@@ -74,7 +74,7 @@ parsed.screenshotsClaimed = Number((md.match(headerFields.Screenshots) || [, "0"
 parsed.consoleErrors = Number((md.match(headerFields["Console errors"]) || [, "0"])[1]) || 0;
 parsed.networkFailures = Number((md.match(headerFields["Network failures"]) || [, "0"])[1]) || 0;
 // Optional row — older results and some fixtures omit it. Used only to gate the
-// screenshot-evidence warnings below (the stagehand engine cannot capture images).
+// screenshot-evidence warnings below (only engines that capture images get them).
 parsed.browserEngine =
   (md.match(/^\|\s*Browser engine\s*\|\s*([^|]+?)\s*\|/im) || [, null])[1]?.trim() || null;
 

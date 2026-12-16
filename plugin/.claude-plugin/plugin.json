@@ -53,21 +53,14 @@
     "browser_engine": {
       "type": "string",
       "title": "Browser engine",
-      "description": "Which browser-automation MCP the project-level qa-page-analyzer / qa-test-runner agents drive: playwright (default, full screenshot/console/network fidelity, all browsers), chrome-devtools (Chrome-only, DevTools-grade performance + network insight), or stagehand (Browserbase cloud browser, AI-driven act/observe/extract — experimental). /qa-my-app:init writes the matching mcpServers block into .claude/agents/. See docs/browsers/.",
+      "description": "Which browser-automation MCP the project-level browser agents drive: playwright (default; full screenshot/console/network fidelity, all browsers, and the only engine that supports logged-in testing) or chrome-devtools (Chrome-only, DevTools-grade performance + network insight; protected pages report BLOCKED). /qa-my-app:init writes the matching mcpServers block into .claude/agents/.",
       "default": "playwright"
     },
     "browser_channel": {
       "type": "string",
       "title": "Browser channel",
-      "description": "For the playwright / chrome-devtools engines, which browser to launch: chromium (default), chrome, msedge, firefox, webkit. Ignored by the stagehand (cloud) engine.",
+      "description": "Which browser to launch: chromium (default), chrome, msedge, firefox, webkit. chrome-devtools supports Chrome only.",
       "default": "chromium"
-    },
-    "browserbase_api_key": {
-      "type": "string",
-      "title": "Browserbase API key",
-      "description": "Only used when browser_engine is stagehand. Claude Code never substitutes a sensitive value into skill or agent content, so /qa-my-app:init writes a placeholder into the project-level browser agents' mcpServers block; the plugin's PostToolUse hook (scripts/resolve-browser-secrets.mjs) resolves it from this stored value afterward, from its own hook process environment. The key is never seen by Claude.",
-      "sensitive": true,
-      "default": ""
     },
     "browser_headless": {
       "type": "boolean",
