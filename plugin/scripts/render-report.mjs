@@ -76,6 +76,7 @@ function loadQueue(runRoot) {
     const hasResult = parsed && parsed.verdict;
     return {
       taskId,
+      kind: t.kind || (/^J\d/.test(taskId) ? "journey" : "task"),
       taskFile: t.taskFile || null,
       route: parsed?.route || t.route || "",
       status: hasResult ? "complete" : "pending",
@@ -141,7 +142,7 @@ function renderRow(t, runRoot) {
     ? `<a href="${htmlEscape(resultRel)}">result.md</a>`
     : '<span class="dash">—</span>';
   return `<tr>
-      <td><code>${htmlEscape(t.taskId)}</code></td>
+      <td><code>${htmlEscape(t.taskId)}</code>${t.kind === "journey" ? ' <span class="badge journey">Journey</span>' : ""}</td>
       <td>${route}</td>
       <td>${status}</td>
       <td>${verdict}</td>

@@ -296,4 +296,72 @@ describe("verify-result.mjs: the dispatch block's BLOCKED result.md", () => {
     assert.deepEqual(json.parsed.defects, ["DEF-missing-role-agent-admin"]);
     p.cleanup();
   });
+
+  const journeyMd = (extra = {}) =>
+    validResultMd({
+      result: "FAIL",
+      tcs: [
+        "### TC-01: Create the customer — PASS",
+        "### TC-02: Find it in the list — FAIL",
+        "### TC-03: Edit it — BLOCKED\n- Blocked: depends on TC-02",
+        "### TC-04: Cleanup — PASS",
+      ].join("\n\n"),
+      defects: "- DEF-missing-row: created customer not listed",
+      ...extra,
+    }).replace("| Result |", "| Kind | journey |\n| Result |");
+
+  test("accepts a journey result and reports its kind", () => {
+    const p = project();
+    const dir = taskDir(p, journeyMd());
+    const { json, status } = runJson("verify-result.mjs", [dir], { cwd: p.dir });
+    assert.equal(status, 0, JSON.stringify(json.issues));
+    assert.equal(json.valid, true);
+    assert.equal(json.parsed.kind, "journey");
+    assert.equal(json.parsed.tcCount, 4);
+    assert.equal(json.parsed.blockedCount, 1);
+    p.cleanup();
+  });
+
+  test("a task result reports kind task and zero leftovers", () => {
+    const p = project();
+    const dir = taskDir(p, validResultMd());
+    const { json } = runJson("verify-result.mjs", [dir], { cwd: p.dir });
+    assert.equal(json.parsed.kind, "task");
+    assert.equal(json.parsed.leftovers, 0);
+    p.cleanup();
+  });
+
+  test("warns about a stage blocked by a dependency", () => {
+    const p = project();
+    const dir = taskDir(p, journeyMd());
+    const { json } = runJson("verify-result.mjs", [dir], { cwd: p.dir });
+    assert.ok(json.warnings.some((w) => /^TC-03 blocked by a dependency/.test(w)), json.warnings.join(" | "));
+    p.cleanup();
+  });
+
+  test("counts leftover data and does not warn when leftovers are listed", () => {
+    const p = project();
+    const md =
+      journeyMd({ tcs: "### TC-01: Create the customer — PASS", result: "PASS", defects: "- none" }) +
+      "\n## Carried values\n| Name | Value |\n|---|---|\n| customerName | QA-1216-142211-0071 Acme |\n" +
+      "\n## Leftover data\n- customer QA-1216-142211-0071 Acme (no delete in the app)\n- order for it\n";
+    const dir = taskDir(p, md);
+    const { json } = runJson("verify-result.mjs", [dir], { cwd: p.dir });
+    assert.equal(json.valid, true);
+    assert.equal(json.parsed.leftovers, 2);
+    assert.equal(json.warnings.some((w) => /no Cleanup stage/.test(w)), false);
+    p.cleanup();
+  });
+
+  test("warns when a journey created data but reports no cleanup and no leftovers", () => {
+    const p = project();
+    const md =
+      journeyMd({ tcs: "### TC-01: Create the customer — PASS", result: "PASS", defects: "- none" }) +
+      "\n## Carried values\n| Name | Value |\n|---|---|\n| customerName | QA-1216-142211-0071 Acme |\n";
+    const dir = taskDir(p, md);
+    const { json } = runJson("verify-result.mjs", [dir], { cwd: p.dir });
+    assert.equal(json.valid, true);
+    assert.ok(json.warnings.some((w) => /no Cleanup stage and no Leftover data section/.test(w)));
+    p.cleanup();
+  });
 });

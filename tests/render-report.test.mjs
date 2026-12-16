@@ -65,4 +65,23 @@ describe("render-report.mjs", () => {
     assert.ok(!html.includes('src="T01-home-smoke/TC01-a.png"'), "must not link a file that is not there");
     p.cleanup();
   });
+
+  test("labels journey rows", () => {
+    const p = project();
+    p.json("run/run.json", { runId: "run-j", startedAt: "2026-12-16T09:00:00Z", filter: "all" });
+    p.json("run/task-queue.json", {
+      runId: "run-j",
+      updatedAt: "2026-12-16T09:00:00Z",
+      tasks: [
+        { taskId: "T01-home-smoke", kind: "task", route: "/", status: "pending", attempt: 0 },
+        { taskId: "J01-customer-lifecycle", kind: "journey", route: "/customers", status: "pending", attempt: 0 },
+      ],
+    });
+    const r = run("render-report.mjs", ["run"], { cwd: p.dir });
+    assert.equal(r.status, 0, r.stderr);
+    const html = readFileSync(join(p.dir, "run/report.html"), "utf8");
+    assert.equal((html.match(/class="badge journey"/g) || []).length, 1);
+    assert.ok(html.includes("J01-customer-lifecycle"));
+    p.cleanup();
+  });
 });

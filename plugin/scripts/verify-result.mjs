@@ -38,6 +38,8 @@ const parsed = {
   networkFailures: null,
   defects: [],
   browserEngine: null,
+  kind: "task",
+  leftovers: 0,
 };
 
 const resultPath = join(dir, "result.md");
@@ -77,6 +79,11 @@ parsed.networkFailures = Number((md.match(headerFields["Network failures"]) || [
 // screenshot-evidence warnings below (only engines that capture images get them).
 parsed.browserEngine =
   (md.match(/^\|\s*Browser engine\s*\|\s*([^|]+?)\s*\|/im) || [, null])[1]?.trim() || null;
+// Optional row — journey results carry `| Kind | journey |`.
+parsed.kind = /^\|\s*Kind\s*\|\s*journey\s*\|/im.test(md) ? "journey" : "task";
+// Optional section — records a journey created and could not remove.
+const leftoverBlock = (md.split(/^##\s+Leftover data\s*$/im)[1] || "").split(/^##\s+/m)[0];
+parsed.leftovers = (leftoverBlock.match(/^\s*[-*]\s+\S/gm) || []).length;
 
 // --- 2. Top-level Result must be PASS|FAIL|BLOCKED ---------------------------
 const verdict = (parsed.result || "").toUpperCase();
@@ -145,6 +152,22 @@ if (parsed.result === "FAIL" && parsed.defects.length === 0 && !/^\s*-\s*none\b/
 // (see agents/result-reviewer.md → "Spot-check contract").
 const warnings = [];
 const engineCaptures = /playwright|chrome-devtools/i.test(parsed.browserEngine || "");
+if (parsed.kind === "journey") {
+  // A stage blocked by a dependency points at an earlier stage: review that one first.
+  const sections = md.split(/^(?=###\s+TC-\d+)/m).filter((s) => /^###\s+TC-\d+/.test(s));
+  for (const s of sections) {
+    const head = /^###\s+(TC-\d+)[^\n]*?—\s*(PASS|FAIL|BLOCKED)\s*$/im.exec(s);
+    if (head && head[2].toUpperCase() === "BLOCKED" && /depends on TC-\d+/i.test(s)) {
+      warnings.push(`${head[1]} blocked by a dependency — review the stage it depends on first`);
+    }
+  }
+  const createdData = /^##\s+Carried values\s*$/im.test(md);
+  const hasCleanup = /^###\s+TC-\d+:\s*Cleanup\b/im.test(md);
+  const hasLeftoverSection = /^##\s+Leftover data\s*$/im.test(md);
+  if (createdData && !hasCleanup && !hasLeftoverSection) {
+    warnings.push("journey created data but has no Cleanup stage and no Leftover data section");
+  }
+}
 if (verdict === "PASS" && parsed.consoleErrors > 0) {
   warnings.push(
     `top-level PASS with ${parsed.consoleErrors} console error(s) — prioritize in the vision spot-check`,
