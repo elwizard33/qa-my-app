@@ -6,9 +6,9 @@ allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/s
 
 # /qa-my-app:scan — Full rescan
 
-## Project context
-- Framework: !`node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs"`
-- Existing catalog: !`test -f QA-tests/catalog.json && echo YES || echo NO`
+## Gather context first
+1. **Framework** — run `node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs"` with Bash and keep its JSON output.
+2. **Existing catalog** — Glob `QA-tests/catalog.json`. A match means `YES`, otherwise `NO`.
 
 ## Runtime settings
 Identical to `/qa-my-app:init`. Honors `${user_config.parallel_agents}`, `${user_config.parallel_test_authors}`, `${user_config.browser_channel}`, `${user_config.browser_headless}`, `${user_config.settle_ms}`, `${user_config.auth_mode}`, `${user_config.task_depth}`, and `${user_config.max_tasks_per_route}`.

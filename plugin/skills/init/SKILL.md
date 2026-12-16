@@ -7,10 +7,11 @@ allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAU
 
 # /qa-my-app:init — Bootstrap QA-tests/
 
-## Project context
-- Repo root: !`git rev-parse --show-toplevel 2>/dev/null || pwd`
-- Framework detection: !`node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs"`
-- Existing QA-tests folder: !`test -d QA-tests && echo "EXISTS" || echo "MISSING"`
+## Gather context first
+Before Phase 0, collect these three facts and keep them for the rest of this skill:
+1. **Repo root** — run `git rev-parse --show-toplevel` with Bash. If it fails, use the current working directory.
+2. **Framework detection** — run `node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs"` with Bash and keep its JSON output.
+3. **Existing QA-tests folder** — Glob `QA-tests/**`. Any match means `EXISTS`; no match means `MISSING`.
 
 ## Runtime settings (from `/plugin` user config)
 | Setting | Value |

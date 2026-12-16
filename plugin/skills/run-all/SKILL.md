@@ -7,11 +7,11 @@ allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(node "${CLAU
 
 # /qa-my-app:run-all — Full-platform parallel test run
 
-## Project context
-- Catalog present: !`test -f QA-tests/catalog.json && echo YES || echo NO`
-- Task count: !`ls QA-tests/tasks/T*.md 2>/dev/null | wc -l`
-- Recent runs: !`ls -t QA-tests/results/runs 2>/dev/null | head -3`
-- Filter argument: `$ARGUMENTS`
+## Gather context first
+1. **Catalog present** — Glob `QA-tests/catalog.json`. A match means `YES`, otherwise `NO`.
+2. **Task count** — Glob `QA-tests/tasks/T*.md` and count the matches.
+3. **Recent runs** — Glob `QA-tests/results/runs/*/run.json`; the parent folder names are run ids that sort by time. Keep the three newest.
+4. **Filter argument** — `$ARGUMENTS`.
 
 ## Runtime settings
 | Setting | Value |

@@ -6,11 +6,11 @@ allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/s
 
 # /qa-my-app:sync — Reconcile catalog with current code
 
-## Project context
-- Catalog present: !`test -f QA-tests/catalog.json && echo YES || echo NO`
-- Drift report: !`node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" --json 2>/dev/null || echo '{"error":"no-catalog"}'`
-- Framework: !`node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs"`
-- Recent changes: !`git diff --name-only HEAD~5..HEAD 2>/dev/null | head -100`
+## Gather context first
+1. **Catalog present** — Glob `QA-tests/catalog.json`. A match means `YES`, otherwise `NO`.
+2. **Drift report** — run `node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" --json` with Bash. If it fails, use `{"error":"no-catalog"}`.
+3. **Framework** — run `node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs"` with Bash.
+4. **Recent changes** — run `git diff --name-only HEAD~5..HEAD` with Bash and keep at most the first 100 lines. If it fails (a young repo), use an empty list.
 
 ## Runtime settings
 | Setting | Value |

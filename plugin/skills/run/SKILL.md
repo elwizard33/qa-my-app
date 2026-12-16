@@ -7,10 +7,10 @@ allowed-tools: Read, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts
 
 # /qa-my-app:run — Execute one task
 
-## Project context
-- Task id: `$ARGUMENTS`
-- Task file: !`ls QA-tests/tasks/$ARGUMENTS*.md 2>/dev/null | head -1`
-- Catalog present: !`test -f QA-tests/catalog.json && echo YES || echo NO`
+## Gather context first
+1. **Task id** — `$ARGUMENTS`.
+2. **Task file** — Glob `QA-tests/tasks/$ARGUMENTS*.md` and take the first match in sorted order. No match means there is no task file.
+3. **Catalog present** — Glob `QA-tests/catalog.json`. A match means `YES`, otherwise `NO`.
 
 ## Runtime settings
 | Setting | Value |

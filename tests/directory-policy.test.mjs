@@ -44,3 +44,21 @@ describe("directory policy: no local code that runs by itself", () => {
     assert.deepEqual(hits.map(rel), []);
   });
 });
+
+describe("directory policy: no inline shell", () => {
+  test("no !`…` or ```! blocks in skills or agents", () => {
+    const md = TEXT_FILES.filter((f) => f.endsWith(".md"));
+    const hits = [];
+    for (const f of md) {
+      text(f).split("\n").forEach((line, i) => {
+        if (/(^|\s)!`/.test(line) || /^\s*```!/.test(line)) hits.push(`${rel(f)}:${i + 1}`);
+      });
+    }
+    assert.deepEqual(hits, []);
+  });
+
+  test("status no longer pre-approves the test command", () => {
+    const status = text(join(PLUGIN, "skills", "status", "SKILL.md"));
+    assert.equal(status.includes("Bash(test *)"), false);
+  });
+});

@@ -2,18 +2,19 @@
 description: Print a one-shot health + inventory snapshot of the QA catalog in this project — browser-agent install status, catalog framework/route/task counts, configured issue-tracker integrations, drift vs. source, and the most recent run's pass/fail/blocked totals. Read-only; never modifies the catalog. Use to verify an install or get your bearings before a run.
 when_to_use: |
   Use to confirm the plugin is wired up correctly, to see how many routes and tasks exist, to check whether the catalog has drifted from source, or to recall the last run's results without opening files. Trigger phrases include "qa status", "is qa set up", "catalog status", "show qa health", "how many tests", and "did the catalog drift".
-allowed-tools: Read, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" *), Bash(test *)
+allowed-tools: Read, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" *)
 ---
 
 # /qa-my-app:status — Catalog health & inventory
 
 ## Snapshot
-- Inventory: !`node "${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs"`
-- Drift vs. source: !`node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" --notify`
+Run these two read-only commands with Bash and keep both outputs:
+1. **Inventory** — `node "${CLAUDE_PLUGIN_ROOT}/scripts/status.mjs"`
+2. **Drift vs. source** — `node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" --notify`
 
 ## Instructions
 
-This skill is **read-only** — it never writes to `QA-tests/`. Present the two snapshots above to the user as a concise status report, then suggest the single most relevant next command:
+This skill is **read-only** — it never writes to `QA-tests/`. Present the two snapshot outputs to the user as a concise status report, then suggest the single most relevant next command:
 
 - If the browser agents are missing **or** `QA-tests/catalog.json` is absent → recommend `/qa-my-app:init`.
 - If drift was reported (`⚠ N route(s) drifted`) → recommend `/qa-my-app:sync`.
