@@ -298,3 +298,37 @@ describe("journeys: authoring skills", () => {
     assert.match(s, /journey\(s\) removed/);
   });
 });
+
+describe("journeys: running skills", () => {
+  const skill = (s) => text(join(PLUGIN, "skills", s, "SKILL.md"));
+  const tools = (s) => skill(s).split("\n").find((l) => l.startsWith("allowed-tools:")) ?? "";
+
+  test("run, run-all and verify can compute run tags and pass them to the runner", () => {
+    for (const s of ["run", "run-all", "verify"]) {
+      assert.match(tools(s), /scripts\/run-tag\.mjs/, s);
+      assert.match(skill(s), /"runTag"/, s);
+      assert.match(skill(s), /previousRunTags/, s);
+    }
+  });
+
+  test("run-all selects journeys, runs them after tasks and reports possible leftovers", () => {
+    const r = skill("run-all");
+    assert.match(r, /QA-tests\/journeys\/J\*\.md/);
+    assert.match(r, /"kind": "journey"/);
+    assert.match(r, /Wave 1/);
+    assert.match(r, /Wave 2/);
+    assert.match(r, /## Possible leftover data/);
+  });
+
+  test("run finds a journey file and verify runs affected journeys without proposing new ones", () => {
+    assert.match(skill("run"), /QA-tests\/journeys\//);
+    const v = skill("verify");
+    assert.match(v, /affectedJourneys/);
+    assert.match(v, /never proposes new journeys/i);
+    assert.match(tools("verify"), /Agent\(qa-my-app:journey-author\)/);
+  });
+
+  test("the dispatch block covers journeys", () => {
+    assert.match(skill("run"), /For a task or journey: its `Required role` field/);
+  });
+});

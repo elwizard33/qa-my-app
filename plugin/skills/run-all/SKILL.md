@@ -1,8 +1,8 @@
 ---
-description: Run end-to-end tests for some or all pages in this app. Asks the user which routes/tasks to cover (or accepts a filter argument), builds a persistent task-queue index for the run, dispatches batches of test-runner subagents in parallel, verifies each returned result.md against the schema and its screenshots against their claims (vision spot-check), retries verification failures once, then writes a final cross-task report. Use after a sprint, after a dependency bump, or before a release.
+description: Run end-to-end tests for some or all pages and user journeys in this app. Asks the user which routes/tasks to cover (or accepts a filter argument), builds a persistent task-queue index for the run, dispatches batches of test-runner subagents in parallel, verifies each returned result.md against the schema and its screenshots against their claims (vision spot-check), retries verification failures once, then writes a final cross-task report. Use after a sprint, after a dependency bump, or before a release.
 argument-hint: [task-filter]
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
+allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
 ---
 
 # /qa-my-app:run-all — Full-platform parallel test run
@@ -33,13 +33,14 @@ This skill is the **supervisor**. It owns the task queue, hands work off to `qa-
 
 ### Phase 0 — Pick which routes / tasks to test
 
-Read `QA-tests/catalog.json` and `QA-tests/tasks/T*.md` to build the full universe `[{taskId, taskFile, route}]`.
+Read `QA-tests/catalog.json`, `QA-tests/tasks/T*.md` and `QA-tests/journeys/J*.md` to build the full universe `[{taskId, taskFile, route, kind}]` — `"kind": "task"` for page tasks, `"kind": "journey"` for journeys (a journey's `route` is its first route; its id is its file name without the extension).
 
 **If `$ARGUMENTS` is non-empty**, resolve it directly — no prompt:
-- `T01,T03,T07` or `T01 T03 T07` → exactly those task ids.
-- A route prefix (`/customers`) → every task whose catalog entry's route starts with it.
-- `failed` → tasks whose most recent entry in `QA-tests/results/history.json` is FAIL or BLOCKED.
-- `changed` → tasks whose route source is dirty per `node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" --json`.
+- `T01,T03,J02` or `T01 T03 J02` → exactly those task and journey ids.
+- `journeys` → every journey. `tasks` → every page task and no journeys.
+- A route prefix (`/customers`) → every task whose catalog entry's route starts with it, and every journey whose `routes` include a route starting with it.
+- `failed` → tasks and journeys whose most recent entry in `QA-tests/results/history.json` is FAIL or BLOCKED.
+- `changed` → tasks whose route source is dirty per `node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" --json`, and journeys whose `routes` include such a route.
 
 **If `$ARGUMENTS` is empty**, ask the user **one** `AskUserQuestion` with the catalog's routes as a multi-select:
 
@@ -50,17 +51,18 @@ Read `QA-tests/catalog.json` and `QA-tests/tasks/T*.md` to build the full univer
 > - [x] `/customers/:id` — 3 tasks
 > - [x] `/orders` — 5 tasks
 > - … (one row per route in catalog.json)
+> - [x] Journeys — <N> user journeys
 > - [ ] Re-run only failing tasks from last run
 > - [ ] Re-run only tasks whose source changed
 
-Default every route to **checked**. If the user picks one of the two bottom options, ignore the per-route selection and apply the corresponding filter instead.
+Default every route to **checked**. The Journeys row is checked by default too; unchecking it runs page tasks only. Journeys are included whole when checked, whichever routes are selected. If the user picks one of the two bottom options, ignore the per-route selection and apply the corresponding filter instead.
 
-Build the **work list** `tasks = [{ taskId, taskFile, route, status: "pending", attempt: 0 }]`.
+Build the **work list** `tasks = [{ taskId, taskFile, route, kind, seq, status: "pending", attempt: 0, runTags: [] }]`, page tasks first and journeys after them; `seq` is the item's 1-based position in this list (it never changes during the run).
 
 If the work list is empty, stop and tell the user nothing matched.
 
-**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task. `<slug>` is the role's `slug` from `auth-resolve.mjs`; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
-1. **Role.** For a task: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from `auth-resolve.mjs`; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
+1. **Role.** For a task or journey: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
 2. **Anonymous role** → `<base>`, `loginState` `"none"`.
 3. **`${user_config.browser_engine}` is `chrome-devtools`** (role not anonymous) → **Fallback** with note `logged-in testing needs browser_engine: playwright` and `DEF-needs-playwright-<slug>`.
 4. **`${user_config.auth_mode}` is `per-role`.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run and look the role up in its `roles`. No entry, or `authMode` `none` → `<base>`, `loginState` `"none"`. A `storage-state` entry:
@@ -72,7 +74,7 @@ If the work list is empty, stop and tell the user nothing matched.
 
 **Fallback.** Tell the user each distinct note once.
 - Route analysis: spawn `<base>` with `loginState` `"none"` and `settings.authNote` set to the note.
-- Task: do not spawn a runner — the task is BLOCKED. Write its `<runDir>/result.md` yourself (create the folder if needed), then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runDir>"`; it must return `valid: true`. Record the task like any verified task, with no runner spawn, no retry and no vision check (it has no screenshots):
+- Task or journey: do not spawn a runner — it is BLOCKED. Write its `<runDir>/result.md` yourself (create the folder if needed), then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runDir>"`; it must return `valid: true`. Record the task like any verified task, with no runner spawn, no retry and no vision check (it has no screenshots):
   ```markdown
   # <taskId>: not run — Result
 
@@ -134,6 +136,9 @@ Run the dispatch block once here, before Phase 1, and keep the chosen agent and 
          "taskId": "T01-customers-list",
          "taskFile": "QA-tests/tasks/T01-customers-list.md",
          "route": "/customers",
+         "kind": "task",            // task | journey
+         "seq": 1,
+         "runTags": [],             // one run tag per attempt
          "status": "pending",        // pending | dispatched | verifying | complete | failed-verification
          "attempt": 0,
          "startedAt": null,
@@ -160,17 +165,23 @@ Run the dispatch block once here, before Phase 1, and keep the chosen agent and 
 
 ### Phase 2 — Dispatch / verify / update loop
 
-The loop runs until **every** task in the queue has `status` ∈ `{ complete, failed-verification }`. Hold at most `${user_config.parallel_test_runners}` runners in flight at any moment.
+The loop runs in two waves, each until every item in it has `status` ∈ `{ complete, failed-verification }`:
+
+- **Wave 1 — page tasks** (`kind: "task"`).
+- **Wave 2 — journeys** (`kind: "journey"`), started only when Wave 1 is finished. A page task may click a delete button on any row; running journeys afterwards means that can never hit a record a journey is still using.
+
+Within a wave, hold at most `${user_config.parallel_test_runners}` runners in flight. Journeys are safe alongside each other: each names its records with its own run tag and touches nothing else.
 
 Repeat:
 
-1. **Pick work.** Re-read `task-queue.json`. Collect tasks with `status === "pending"`. If none AND nothing is in flight → exit the loop. Otherwise take up to `parallel_test_runners − inFlight` of them.
+1. **Pick work.** Re-read `task-queue.json`. Collect the current wave's items with `status === "pending"`. If none AND nothing is in flight → exit the loop. Otherwise take up to `parallel_test_runners − inFlight` of them.
 
 2. **Mark dispatched.** For each picked task:
    - Set `status = "dispatched"`, `attempt += 1`, `startedAt = <ISO-8601>`.
+   - Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" "<runId>" <seq> --attempt <attempt>`, append its `runTag` to the item's `runTags`.
    - Save `task-queue.json`.
 
-3. **Hand off.** Spawn each picked task's chosen runner (`qa-test-runner` or `qa-test-runner-<slug>`), in parallel within the batch. Each spawn gets its own Playwright process — no context coordination needed. Payload:
+3. **Hand off.** Spawn each picked item's chosen runner (`qa-test-runner` or `qa-test-runner-<slug>`), in parallel within the batch. Each spawn gets its own Playwright process — no context coordination needed. Payload:
    ```json
    {
      "taskId":    "<id>",
@@ -178,6 +189,9 @@ Repeat:
      "runDir":    "<repo-relative runRoot>/<taskId>",
      "runId":     "<runId>",
      "devUrl":    "${user_config.dev_url}",
+     "runTag":    "<this attempt's tag>",
+     "runTagLower": "<this attempt's tag, lower-case>",
+     "previousRunTags": [],
      "settings": {
        "browserChannel": "${user_config.browser_channel}",
        "headless":       ${user_config.browser_headless},
@@ -189,6 +203,7 @@ Repeat:
      }
    }
    ```
+   `previousRunTags` holds only real tags produced by `run-tag.mjs` for this item's earlier attempts (the item's `runTags` before this attempt's tag was appended). On a first attempt pass `[]` — never an empty string or a placeholder.
 
 4. **Wait for the batch to report back.** Each runner returns one JSON line with `{ taskId, claimedResult, screenshotsClaimed }` and has written `result.md` + screenshots into `<runDir>/<taskId>/`.
 
@@ -199,7 +214,7 @@ Repeat:
    The script returns a single-line JSON `{ taskId, valid, issues, warnings, parsed }` (exit 0/1) and is the authority on schema validity (header fields, `PASS|FAIL|BLOCKED` verdicts, screenshot resolution, defect ids). Trust its `valid` flag and `issues` — do not re-validate `result.md` yourself. Keep `warnings` (e.g. `PASS with console errors`, identical/blank captures) — it sets the vision depth in the next step.
 
 6. **Vision spot-check the batch.** Mechanical verification proves the files exist; it cannot prove the pixels agree with the verdict. Apply the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md):
-   - Image set per verified task: every screenshot referenced by a FAIL/BLOCKED TC section; for a PASS task, its last embedded screenshot; for any task whose step-5 JSON carried `warnings`, also its first embedded screenshot.
+   - Image set per verified task: every screenshot referenced by a FAIL/BLOCKED TC section; for a PASS task, its last embedded screenshot; for any task whose step-5 JSON carried `warnings`, also its first embedded screenshot. For a journey: every FAIL/BLOCKED stage's screenshot, the last stage's, and the Cleanup stage's.
    - **≤ 12 images in the batch** → `Read` them yourself in the supervisor and compare each against the claim in `result.md` (toast text, new row, error banner, correct route — never a blank/loader/login-wall frame unless the task expects it).
    - **> 12 images** → fan out `Agent(qa-my-app:result-reviewer)` in batches up to `parallel_test_runners` with payload `{ "runRoot": "<runRoot>", "mode": "standard", "warningsByTask": {...from step 5...}, "tasks": [{ "taskId", "dir", "verdict" }] }`. Each returns one JSON line of `[{"taskId","verdict":"confirmed|mismatch","imagesReviewed":N,"mismatches":[...]}]`.
    - A `mismatch` is handled exactly like an invalid result in step 7 below — including its `vision: <file> — <note>` lines in `verificationIssues`.
@@ -240,12 +255,13 @@ Once the loop exits, derive the summary from `task-queue.json` only (single sour
 | Parallel runners | <user_config.parallel_test_runners> |
 | Browser | <channel> / headless=<bool> |
 
-## Task results
-| Task | Route | Result | Attempts | Duration | Screenshots | Errors | Details |
-|---|---|---|---|---|---|---|---|
-| T01-customers-list | /customers | PASS    | 1 | 22s | 5 | 0 | [result](T01-customers-list/result.md) |
-| T03-customers-edit | /customers/:id | FAIL | 1 | 41s | 8 | 1 | [result](T03-customers-edit/result.md) — DEF-bad-validation |
-| T07-orders-bulk    | /orders        | BLOCKED (verification) | 2 | — | — | — | [result](T07-orders-bulk/result.md) — schema issues: missing TC-04 verdict |
+## Results
+| Task | Kind | Route | Result | Attempts | Duration | Screenshots | Errors | Details |
+|---|---|---|---|---|---|---|---|---|
+| T01-customers-list | task | /customers | PASS    | 1 | 22s | 5 | 0 | [result](T01-customers-list/result.md) |
+| T03-customers-edit | task | /customers/:id | FAIL | 1 | 41s | 8 | 1 | [result](T03-customers-edit/result.md) — DEF-bad-validation |
+| T07-orders-bulk    | task | /orders        | BLOCKED (verification) | 2 | — | — | — | [result](T07-orders-bulk/result.md) — schema issues: missing TC-04 verdict |
+| J01-customer-lifecycle | journey | /customers | PASS | 1 | 64s | 6 | 0 | [result](J01-customer-lifecycle/result.md) |
 
 ## Defects Found
 - DEF-bad-validation — T03-customers-edit
@@ -255,7 +271,12 @@ Once the loop exits, derive the summary from `task-queue.json` only (single sour
 - T07-orders-bulk (attempt 1): no `### TC-NN ... — PASS|FAIL|BLOCKED` headers found
 - T07-orders-bulk (attempt 2): screenshot file(s) missing on disk: TC03-confirm.png
 - T03-customers-edit (attempt 2): vision: TC02-submit.png shows an inline error banner but the result claims PASS
+
+## Possible leftover data
+- J02-order-refund — no valid result after 2 attempts; search the app for records containing QA-1216-142211-0041 or QA-1216-142211-0042
 ```
+
+Write the **Possible leftover data** section only when a journey ended `failed-verification` or never returned a valid result: its cleanup may not have run, so list its `runTags`. Also list, per journey, anything its result reports under `## Leftover data`. Omit the section when there is nothing to list.
 
 ### Phase 4 — Append to history index + final dashboard render
 
@@ -271,7 +292,7 @@ The first updates `QA-tests/results/history.json`, `QA-tests/results/latest.json
 ```
 QA My App run-all  <runId>
   selection: <interactive routes | filter arg>
-  tasks:    <N>   pass: <X>   fail: <Y>   blocked: <Z>   verif-failed: <V>
+  tasks:    <N>   journeys: <J>   pass: <X>   fail: <Y>   blocked: <Z>   verif-failed: <V>
   results:  QA-tests/results/runs/<runId>/summary.md
   report:   QA-tests/results/runs/<runId>/report.html    ← open in a browser
   queue:    QA-tests/results/runs/<runId>/task-queue.json
@@ -287,5 +308,5 @@ QA My App run-all  <runId>
 - **Always launch full-parallel batches up to `parallel_test_runners`.** Do NOT serialize unless the work list has exactly one task.
 - **One retry on verification failure**, no retry on runner exception (that's `BLOCKED` immediately — the runner couldn't even start).
 - A task is **not** "complete" until `verify-result.mjs` says so **and** the Phase 2 vision spot-check confirms the screenshots agree with the verdict. The runner's self-report is advisory, not authoritative.
-- Never modify `QA-tests/tasks/*.md` during a run — those are the input contract.
+- Never modify `QA-tests/tasks/*.md` or `QA-tests/journeys/*.md` during a run — those are the input contract.
 - Never edit historical runs — `task-queue.json` belongs to its own run dir; `history.json` is append-only.

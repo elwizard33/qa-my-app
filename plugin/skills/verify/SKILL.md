@@ -3,7 +3,7 @@ description: Verify the work in flight — test only what changed. Resolves scop
 when_to_use: |
   Use right after making a change to confirm it works, to test a specific page or ticket end-to-end, or to verify a PR before pushing. Trigger phrases include "verify this", "test what I changed", "does my change work", "verify the ticket", "test this page now", "check my PR", "verify PROJ-123", and "test the form I just built".
 argument-hint: "[ticket-id | route | path | --branch [base] | --staged]"
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/change-scope.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" *), Bash(git rev-parse *), Bash(claude mcp list *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/change-scope.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" *), Bash(git rev-parse *), Bash(claude mcp list *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer), Agent(qa-my-app:journey-author)
 ---
 
 # /qa-my-app:verify — Test what changed (or what a ticket asks for)
@@ -38,8 +38,8 @@ If `Catalog present` is `NO`, stop and tell the user to run `/qa-my-app:init` fi
 
 When spawning `test-author`, use the plugin-namespaced name (`qa-my-app:test-author`). Browser agents use the project-level names (`qa-page-analyzer`, `qa-test-runner`). All are pre-approved in `allowed-tools`.
 
-**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task. `<slug>` is the role's `slug` from `auth-resolve.mjs`; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
-1. **Role.** For a task: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from `auth-resolve.mjs`; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
+1. **Role.** For a task or journey: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
 2. **Anonymous role** → `<base>`, `loginState` `"none"`.
 3. **`${user_config.browser_engine}` is `chrome-devtools`** (role not anonymous) → **Fallback** with note `logged-in testing needs browser_engine: playwright` and `DEF-needs-playwright-<slug>`.
 4. **`${user_config.auth_mode}` is `per-role`.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run and look the role up in its `roles`. No entry, or `authMode` `none` → `<base>`, `loginState` `"none"`. A `storage-state` entry:
@@ -51,7 +51,7 @@ When spawning `test-author`, use the plugin-namespaced name (`qa-my-app:test-aut
 
 **Fallback.** Tell the user each distinct note once.
 - Route analysis: spawn `<base>` with `loginState` `"none"` and `settings.authNote` set to the note.
-- Task: do not spawn a runner — the task is BLOCKED. Write its `<runDir>/result.md` yourself (create the folder if needed), then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runDir>"`; it must return `valid: true`. Record the task like any verified task, with no runner spawn, no retry and no vision check (it has no screenshots):
+- Task or journey: do not spawn a runner — it is BLOCKED. Write its `<runDir>/result.md` yourself (create the folder if needed), then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runDir>"`; it must return `valid: true`. Record the task like any verified task, with no runner spawn, no retry and no vision check (it has no screenshots):
   ```markdown
   # <taskId>: not run — Result
 
@@ -97,7 +97,7 @@ Interpret `$ARGUMENTS`:
 
 If scope resolution yields **no routes**, say so plainly and stop (offer `/qa-my-app:run-all` for a full run). If `change-scope.mjs` reports `unmatched` files that look like UI source, mention them — they may be new routes the catalog hasn't seen, in which case suggest `/qa-my-app:sync` first.
 
-Print the resolved scope back to the user before doing work: the routes, their existing tasks, and (if any) the acceptance criteria.
+Print the resolved scope back to the user before doing work: the routes, their existing tasks, and (if any) the acceptance criteria. Also list the journeys in scope: `affectedJourneys` from `change-scope.mjs`, plus any journey whose `routes` include a route you added from the conversation or the ticket.
 
 ### Phase 1 — Refresh the affected tasks
 
@@ -113,7 +113,9 @@ For each affected route, the underlying page may have changed, so re-derive its 
    ```
    Omit `acceptanceCriteria` when there's no ticket. The author overwrites the route's `QA-tests/tasks/T*.md` files with happy paths that **fill forms with the sample data and submit**, validation matrices, and (when criteria were supplied) an `## Acceptance criteria` block.
 
-Collect the final list of task ids to run.
+3. **Journeys in scope** (skip when there are none or `${user_config.max_journeys}` is `0`): spawn `qa-my-app:journey-author` once with `"mode": "write"`, the catalog, every `QA-tests/routes/*.md` analysis, an empty `"journeys"` list, `"rewrite"` set to the in-scope journey ids, and the same `acceptanceCriteria` / `changedSummary` you gave `test-author`. Update their catalog entries with what it returns. It may return `{ "slug", "skipped": "<reason>" }` for a journey: do not run that journey, tell the user the reason, and leave its catalog entry unchanged. Verify **never proposes new journeys** and never asks the journey question — new journeys come from `/qa-my-app:init`, `/qa-my-app:scan` and `/qa-my-app:sync`.
+
+Collect the final list of task ids and journey ids to run.
 
 ### Phase 2 — Run them
 
@@ -121,14 +123,14 @@ Reuse the `/qa-my-app:run-all` dispatch/verify loop, scoped to just the collecte
 
 1. `runId = <UTC ISO-8601, ':' → '-'>`; `runRoot = QA-tests/results/runs/<runId>`. Create it and one subfolder per task.
 2. Write `<runRoot>/run.json` (include `"filter": "<resolved scope>"` and, if present, `"acceptanceCriteria": [...]`).
-3. Dispatch `qa-test-runner` subagents in parallel batches of `${user_config.parallel_test_runners}`, exactly as `/qa-my-app:run-all` Phase 2 does (browser agent and `loginState` chosen per task by the dispatch block; a task the block BLOCKED gets the block's minimal `result.md` instead of a runner and skips steps 4–5). Each runner fills and submits the forms for real and writes `result.md` with embedded screenshots and — when the task carries acceptance criteria — the `## Acceptance criteria` results table.
+3. Dispatch runners exactly as `/qa-my-app:run-all` Phase 2 does — page tasks first, then journeys, in parallel batches of `${user_config.parallel_test_runners}` within each wave, each with its `"runTag"`, `"runTagLower"` and `previousRunTags` from `run-tag.mjs` (`previousRunTags` is `[]` on a first attempt and otherwise only real tags from earlier attempts of that item) (browser agent and `loginState` chosen per task by the dispatch block; a task the block BLOCKED gets the block's minimal `result.md` instead of a runner and skips steps 4–5). Each runner fills and submits the forms for real and writes `result.md` with embedded screenshots and — when the task carries acceptance criteria — the `## Acceptance criteria` results table.
 4. Verify each result with `node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runRoot>/<taskId>"` (trust its `valid`/`issues`; keep its `warnings` for step 5); one retry on verification failure.
 5. **Vision spot-check** every verified result per the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md): `Read` the screenshots referenced by FAIL/BLOCKED TCs, plus the last embedded screenshot of each PASS task (and the first one when step 4 returned `warnings`), and compare each image to its claim in `result.md`. Review directly when the batch's image set is ≤ 12 images; above that, fan out `Agent(qa-my-app:result-reviewer)` in batches of `${user_config.parallel_test_runners}`. A `mismatch` counts as a verification failure — the same one-retry path as step 4, then re-verify + re-check.
 6. After every state transition, refresh the dashboard: `node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" "<runRoot>"`.
 
 ### Phase 3 — Report
 
-Write `<runRoot>/summary.md` as `/qa-my-app:run-all` does, then append history + render the final dashboard:
+Write `<runRoot>/summary.md` as `/qa-my-app:run-all` does (including its **Possible leftover data** section when it applies), then append history + render the final dashboard:
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" append "<runRoot>"
 node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs"   "<runRoot>"
