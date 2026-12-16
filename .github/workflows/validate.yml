@@ -41,11 +41,11 @@ jobs:
         run: npx -y @anthropic-ai/claude-code plugin validate . --strict
 
       - name: Validate plugin manifest (strict)
-        run: npx -y @anthropic-ai/claude-code plugin validate ./.claude-plugin/plugin.json --strict
+        run: npx -y @anthropic-ai/claude-code plugin validate ./plugin/.claude-plugin/plugin.json --strict
 
       - name: Verify all .mjs scripts are syntactically valid
         run: |
-          for f in scripts/*.mjs; do
+          for f in plugin/scripts/*.mjs; do
             echo "Checking $f"
             node --check "$f"
           done

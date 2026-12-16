@@ -11,7 +11,7 @@
   "plugins": [
     {
       "name": "qa-my-app",
-      "source": "./",
+      "source": "./plugin",
       "displayName": "QA My App",
       "description": "End-to-end QA testing as a Claude Code plugin. Drop it into any web-app repo and Claude detects the framework, walks every page in a real browser, drives every form / modal / button / role gate, runs the whole platform in parallel, verifies each verdict against its screenshot evidence, and files defects with screenshots.",
       "author": {

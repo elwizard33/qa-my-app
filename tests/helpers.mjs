@@ -1,6 +1,6 @@
 // Shared fixtures for the script test suite.
 //
-// Every script under scripts/ resolves the project root from CLAUDE_PROJECT_DIR,
+// Every script under plugin/scripts/ resolves the project root from CLAUDE_PROJECT_DIR,
 // which makes them black-box testable: build a throwaway project tree, point the
 // env var at it, run the script as a subprocess, assert on stdout + exit code.
 //
@@ -13,7 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const SCRIPTS = resolve(HERE, "..", "scripts");
+export const SCRIPTS = resolve(HERE, "..", "plugin", "scripts");
 
 /** Create a temp project dir. Returns { dir, file, json, cleanup }. */
 export function project() {
