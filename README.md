@@ -167,8 +167,8 @@ needed.
 ### 🛡️ QA drift detection
 
 The catalog is fingerprinted against the source it describes. When application code
-changes, Claude session hooks surface the drift and the Git pre-commit guard can
-block stale QA definitions from being committed.
+changes, `/qa-my-app:status` and `/qa-my-app:sync` report the drift on demand, and you can
+optionally add a Git pre-commit guard that blocks stale QA definitions from being committed.
 
 ### ⚡ Test only what changed
 
@@ -213,7 +213,7 @@ Understand  →  Catalog  →  Change  →  Scope  →  Test  →  Learn
 2. **Discover every route** statically from the source tree, with auth/role/guard/HTTP-method metadata.
 3. **Open each page** in a real browser and inventory every form field, validator, button, modal, dialog, tab, and table.
 4. **Author deep test tasks** into `QA-tests/tasks/` using an enforced template — happy path + validation matrix + modal coverage + button coverage + edge cases.
-5. **Watch the codebase** via SessionStart + PostToolUse hooks and a Git pre-commit hook, so drift surfaces the moment a cataloged route's source changes.
+5. **Track drift** by fingerprinting every analysed source file. `/qa-my-app:status` and `/qa-my-app:sync` report on demand which routes changed since the catalog was written (v2 ships no hooks).
 6. **Run one task, a subset, or everything in parallel.** Each spawn writes a date-stamped `result.md` with embedded screenshots, plus a run summary and an append-only history index.
 
 This plugin is project-agnostic — no app-specific assumptions.
@@ -271,11 +271,11 @@ The local copy takes precedence over any installed marketplace version for that 
 
 </details>
 
-> **Browser engine.** This plugin is browser-engine agnostic. It ships **no session-level MCP server** — the project-level browser agents (`qa-page-analyzer`, `qa-test-runner`) each declare their **own** inline `mcpServers` block, so every parallel spawn gets a dedicated browser process and the main conversation never pays for the browser tool descriptions. That's why `/qa-my-app:init` Phase 0 copies those agents into `.claude/agents/` (plugin-scoped agents ignore `mcpServers` for security reasons; project-scoped ones honor it). Set `browser_engine` to `playwright` (default), `chrome-devtools`, or `stagehand` and init writes the matching block. See [docs/browsers/](docs/browsers/README.md).
+> **Browser engine.** This plugin is browser-engine agnostic. It ships **no session-level MCP server** — the project-level browser agents (`qa-page-analyzer`, `qa-test-runner`) each declare their **own** inline `mcpServers` block, so every parallel spawn gets a dedicated browser process and the main conversation never pays for the browser tool descriptions. That's why `/qa-my-app:init` Phase 0 copies those agents into `.claude/agents/` (plugin-scoped agents ignore `mcpServers` for security reasons; project-scoped ones honor it). Set `browser_engine` to `playwright` (default) or `chrome-devtools` and init writes the matching block. See [docs/browsers/](docs/browsers/README.md).
 
 > Slash commands are exposed under the `qa-my-app:` namespace (that's the plugin's internal id) — e.g. `/qa-my-app:run-all`. The brand is QA My App; the namespace is a Claude Code plumbing detail.
 
-> **Token efficiency (by design).** Heavy work is isolated so it never floods the main conversation: each browser agent runs in its own context window and returns only a one-line JSON summary, verbose verification is offloaded to the `verify-result.mjs` / `catalog-diff.mjs` Node scripts (a hook, not the model, does the parsing), and the deterministic `qa-test-runner` uses `effort: medium` so extended-thinking tokens aren't spent re-deriving a pre-authored task — multiplied across every parallel runner. Reasoning-heavy analysis (`qa-page-analyzer`) keeps `effort: high`. The five skills that overwrite the catalog or spawn browser runs set `disable-model-invocation: true`, which keeps their descriptions out of context entirely until you invoke them; only the two cheap entry points (`status`, `verify`) stay listed so Claude can reach them. The plugin also ships **no session-level MCP server**, so no browser tool descriptions load into your main conversation. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Token efficiency (by design).** Heavy work is isolated so it never floods the main conversation: each browser agent runs in its own context window and returns only a one-line JSON summary, verbose verification is offloaded to the `verify-result.mjs` / `catalog-diff.mjs` Node scripts (a script, not the model, does the parsing), and the deterministic `qa-test-runner` uses `effort: medium` so extended-thinking tokens aren't spent re-deriving a pre-authored task — multiplied across every parallel runner. Reasoning-heavy analysis (`qa-page-analyzer`) keeps `effort: high`. The five skills that overwrite the catalog or spawn browser runs set `disable-model-invocation: true`, which keeps their descriptions out of context entirely until you invoke them; only the two cheap entry points (`status`, `verify`) stay listed so Claude can reach them. The plugin also ships **no session-level MCP server**, so no browser tool descriptions load into your main conversation. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
@@ -306,15 +306,15 @@ Every `/qa-my-app:run`, `/qa-my-app:run-all`, or `/qa-my-app:verify` invocation 
 ## What it can test
 
 - **Auto-discovers your stack and routes.** Next.js, Remix, SvelteKit, Angular, Vue, Vite+React, Blazor, Flutter web, plain HTML — if it serves HTTP it's testable. Languages, package manager, build tool, UI libs, state stores, validators and existing test frameworks are detected too.
-- **Drives every page in a real browser.** A dedicated browser MCP per agent, isolated contexts, every form field probed for validation, every modal opened, every destructive button rehearsed. Browser-engine agnostic — Playwright by default, with Chrome DevTools and Stagehand/Browserbase as drop-in alternatives (see [docs/browsers/](docs/browsers/README.md)).
+- **Drives every page in a real browser.** A dedicated browser MCP per agent, isolated contexts, every form field probed for validation, every modal opened, every destructive button rehearsed. Browser-engine agnostic — Playwright by default, with Chrome DevTools as a drop-in alternative (see [docs/browsers/](docs/browsers/README.md)).
 - **Actually submits.** Happy-path tasks fill every field with real data and submit for real, then assert the observable result — the success toast, the new row, the error banner. Only destructive actions (delete/purge) are gated behind explicit authorization; their cancel path is always exercised.
 - **Runs end-to-end at platform scale.** Parallel browser agents fan out across the whole app. A 30-route SPA full regression goes from ~40 minutes serial to ~7 minutes at `parallel_test_runners: 6`.
-- **Handles authentication.** Anonymous, a shared login, a saved Playwright session, or a different login per role — so a viewer's inability to reach an admin route is itself testable. See [Authenticating protected routes](#authenticating-protected-routes).
+- **Handles authentication.** Anonymous, a saved Playwright login, or a different saved login per role — so a viewer's inability to reach an admin route is itself testable. See [Authenticating protected routes](#authenticating-protected-routes).
 - **Files real defects.** Hook up GitHub, Jira, or Azure DevOps via MCP and the runner files failures directly as issues / tickets / work items with screenshots and reproduction steps attached.
 - **Reviewable, replayable runs.** Every run lands in `QA-tests/results/runs/<UTC-timestamp>/` with a schema-rigid `result.md` per task, embedded screenshots, and an append-only `history.json`. Diff runs, find regressions by task id, ship a PR with the failing screenshots embedded.
 - **Live HTML dashboard, zero setup.** Every run also writes a self-contained `report.html` (auto-refresh while in flight, refresh disabled once complete). Double-click to open in a browser and watch the queue drain in real time — no server, no install, no dependencies.
 
-**At a glance:** 7 slash commands · 6 subagents · pluggable browser engine (Playwright default · Chrome DevTools · Stagehand/Browserbase) · 9 supported frameworks · 3 issue-tracker integrations · 54 behavioural tests on the plugin itself · strict-validated by CI on every push · zero test code to write.
+**At a glance:** 7 slash commands · 6 subagents · pluggable browser engine (Playwright default · Chrome DevTools) · 9 supported frameworks · 3 issue-tracker integrations · 80 behavioural tests on the plugin itself · strict-validated by CI on every push · zero test code to write.
 
 ### When to use QA My App
 
@@ -334,15 +334,15 @@ The init skill is the orchestrator. It runs in your main Claude Code session and
 
 | Phase | Who | What | Typical scale |
 |---|---|---|---|
-| **_pre-amble_** Stack & framework detection | `scripts/detect-framework.mjs` (invoked in the skill's `## Project context`) | Detects framework, languages, runtime, package manager, build tool, monorepo flavor, UI libraries, state management, forms, validation libs, HTTP layer, styling, existing test/E2E frameworks. The full descriptor is persisted into `catalog.json.stack` at Phase 5. | seconds |
-| **0. Install project-level browser agents** | main session | Copies `agents/qa-page-analyzer.md` and `agents/qa-test-runner.md` from the plugin into the project's `.claude/agents/` directory (left untouched if the user has customised them), and writes the `mcpServers` block for the selected `browser_engine`. These two agents declare inline `mcpServers` — a capability silently ignored on plugin-shipped agents per the [docs](https://code.claude.com/docs/en/sub-agents#scope-mcp-servers-to-a-subagent), so they must live at project scope for every parallel spawn to get its own browser process. Commit them so the whole team shares the same browser-agent versions. | seconds |
+| **_pre-amble_** Stack & framework detection | `plugin/scripts/detect-framework.mjs` (invoked in the skill's `## Project context`) | Detects framework, languages, runtime, package manager, build tool, monorepo flavor, UI libraries, state management, forms, validation libs, HTTP layer, styling, existing test/E2E frameworks. The full descriptor is persisted into `catalog.json.stack` at Phase 5. | seconds |
+| **0. Install project-level browser agents** | main session | Copies `plugin/agents/qa-page-analyzer.md` and `plugin/agents/qa-test-runner.md` from the plugin into the project's `.claude/agents/` directory (left untouched if the user has customised them), and writes the `mcpServers` block for the selected `browser_engine`. These two agents declare inline `mcpServers` — a capability silently ignored on plugin-shipped agents per the [docs](https://code.claude.com/docs/en/sub-agents#scope-mcp-servers-to-a-subagent), so they must live at project scope for every parallel spawn to get its own browser process. Commit them so the whole team shares the same browser-agent versions. | seconds |
+| **0.5. Saved logins per role** | main session | Only with `auth_mode = per-role`. Scaffolds `QA-tests/.qa-catalog/auth.local.json`, gitignores `QA-tests/.qa-catalog/state/`, and writes a `qa-page-analyzer-<role>` / `qa-test-runner-<role>` pair per role whose Playwright process loads that role's saved storage-state file. | seconds |
 | **1. Issue-tracker MCPs** | main session + `AskUserQuestion` | Detects existing MCP connections via `claude mcp list`, then asks (multi-select) whether to wire up **GitHub**, **Jira (Atlassian)**, or **Azure DevOps**. Prints the exact `claude mcp add` commands for the ones you pick — OAuth/PATs happen in your browser, never in the transcript. Skippable. | seconds |
 | **2. Route discovery** | `qa-my-app:route-discoverer` (1×) | Walks the source tree, returns rich JSON per route: path, source file, requiresAuth, rolesAllowed, guards, httpMethods, dynamicParams, layoutChain, featureFlags. | tens of seconds |
 | **3. Per-page deep analysis** | `qa-page-analyzer` (× `parallel_agents`, project-level) | Each instance starts its own dedicated browser process (engine per `browser_engine`) — true isolation, no shared cookies / localStorage. Navigates one route, reads the source for validation rules, drives every form/modal/button/dialog/tab/table read-only, captures console + network. Returns a deep element-inventory JSON. | minutes — dominant cost |
 | **4. Task authoring** | `qa-my-app:test-author` (× `parallel_test_authors`) | Pure markdown. Converts each Page Analysis into one or more `QA-tests/tasks/T*.md` files using the enforced template (happy path + validation matrix + modal + button + edge cases). | tens of seconds |
 | **5. Catalog write** | main session | Writes `catalog.json` (with `stack` + `integrations` blocks), `catalog.md`, `routes/*.md`, `.qa-catalog/fingerprints.json`. | seconds |
-| **6. Pre-commit hook install** | `scripts/install-precommit.sh` | Drops a Git pre-commit hook that re-fingerprints staged source files and blocks the commit if the catalog is stale. | seconds |
-| **7. Summary receipt** | main session | Prints a **✓ checklist receipt** of everything created — framework + dev URL, routes discovered (protected / role-restricted), tasks authored, browser engine, catalog files, fingerprints recorded, issue trackers, and the pre-commit guard — then points you at `/qa-my-app:run-all` and `/qa-my-app:status`. | seconds |
+| **6. Summary receipt** | main session | Prints a **✓ checklist receipt** of everything created — framework + dev URL, routes discovered (protected / role-restricted), tasks authored, browser engine, catalog files, fingerprints recorded, issue trackers, saved logins — then points you at `/qa-my-app:run-all` and `/qa-my-app:status`. | seconds |
 
 > ⚠️ **The first run takes longer.** Phase 3 opens every discovered route in a real browser, one batch at a time (`parallel_agents` wide). For a typical 30-route SPA, expect **5–20 minutes** on first run depending on dev-server warm-up, network latency, auth-wall handling, and how much validation probing each page needs. **Subsequent runs are incremental:** `/qa-my-app:sync` only re-analyses routes whose source fingerprint changed.
 
@@ -421,7 +421,7 @@ QA-tests/
 </details>
 
 ### Task file template
-Every task file is identical in shape (see [agents/test-author.md](agents/test-author.md)):
+Every task file is identical in shape (see [agents/test-author.md](plugin/agents/test-author.md)):
 
 - Preconditions + required role
 - Test data with concrete values
@@ -433,7 +433,7 @@ Every task file is identical in shape (see [agents/test-author.md](agents/test-a
 - Console + network expectations
 
 ### Result file schema
-Every `result.md` is identical in shape (see [agents/qa-test-runner.md](agents/qa-test-runner.md)) and is validated by [scripts/verify-result.mjs](scripts/verify-result.mjs) before the runner's output is accepted into the run. Excerpt:
+Every `result.md` is identical in shape (see [agents/qa-test-runner.md](plugin/agents/qa-test-runner.md)) and is validated by [scripts/verify-result.mjs](plugin/scripts/verify-result.mjs) before the runner's output is accepted into the run. Excerpt:
 
 ```markdown
 # T03-customers-edit: Edit customer — Result
@@ -473,7 +473,7 @@ Every `result.md` is identical in shape (see [agents/qa-test-runner.md](agents/q
 - None
 ```
 
-This is parsed by [scripts/results-index.mjs](scripts/results-index.mjs) to maintain `history.json` and the per-task `latest.json` pointers.
+This is parsed by [scripts/results-index.mjs](plugin/scripts/results-index.mjs) to maintain `history.json` and the per-task `latest.json` pointers.
 
 ---
 
@@ -491,17 +491,29 @@ flowchart TD
     Results --> History[(history.json · latest.json<br/>by-task/*/latest.json)]
 ```
 
-For the full component breakdown (every script, every agent, every hook, why each runs where it does), see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+For the full component breakdown (every script, every agent, why each runs where it does), see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-### Hooks (catalog drift detection)
+### Drift detection (no hooks)
 
-| Trigger | Action |
+v2 ships no hooks. Drift is reported on demand:
+
+| Command | What it does |
 |---|---|
-| `SessionStart` (Claude hook, `matcher: startup`) | `catalog-diff.mjs --session-start` emits a `hookSpecificOutput.additionalContext` JSON envelope so Claude proactively knows the catalog drifted and can suggest `/qa-my-app:sync`. Status message shown to the user: "qa-my-app: checking drift". |
-| `PostToolUse` after `Write\|Edit\|MultiEdit` (Claude hook, async) | Silent re-check after every file edit. Never blocks the tool loop. Status message: "qa-my-app: drift check". |
-| Git `pre-commit` hook (installed by `scripts/install-precommit.sh` during `/qa-my-app:init`) | Re-fingerprints staged source files. **Blocks the commit** if `QA-tests/catalog.json` is stale and prints the routes that drifted. Bypass with `git commit --no-verify` (not recommended). |
+| `/qa-my-app:status` | Read-only snapshot: runs `catalog-diff.mjs` and lists stale, removed and added source files against the catalog fingerprints. |
+| `/qa-my-app:sync` | Re-analyses only the routes whose source fingerprint changed. |
 
-Together, these guarantee the catalog never lags behind the UI. The moment a developer edits a page component, Claude knows; the moment they try to commit it, Git knows.
+### Optional: block commits when the catalog drifts
+
+QA My App no longer installs a git hook for you. To add one yourself, save this as `.git/hooks/pre-commit`, make it executable, and set `QA_MY_APP` to the folder of your installed plugin (the one that contains `scripts/catalog-diff.mjs`):
+
+```bash
+#!/usr/bin/env bash
+QA_MY_APP="<path to the installed qa-my-app plugin>"
+[ -f QA-tests/catalog.json ] || exit 0
+node "$QA_MY_APP/scripts/catalog-diff.mjs" --precommit
+```
+
+Bypass with `git commit --no-verify` (not recommended). Remove the guard by deleting `.git/hooks/pre-commit`.
 
 ---
 
@@ -537,13 +549,13 @@ All agents are `model: inherit` — they use whatever model your session is on. 
 | Flutter web | best-effort grep on `lib/**/*.dart` | ⚠ experimental |
 | Plain HTML | every `**/*.html` outside `node_modules`/`dist`/`build` | ✅ |
 
-Custom frameworks: add a branch to [scripts/detect-framework.mjs](scripts/detect-framework.mjs) and a strategy block to [agents/route-discoverer.md](agents/route-discoverer.md).
+Custom frameworks: add a branch to [scripts/detect-framework.mjs](plugin/scripts/detect-framework.mjs) and a strategy block to [agents/route-discoverer.md](plugin/agents/route-discoverer.md).
 
 ---
 
 ## Settings (`userConfig`)
 
-All runtime knobs live in `.claude-plugin/plugin.json` and are editable via `/plugin`. Values marked `sensitive` go to the OS keychain, are exposed only to hook processes as `CLAUDE_PLUGIN_OPTION_<KEY>`, and never appear in transcripts — or in skill and agent content, which is why passwords are resolved from [`auth.local.json`](#authenticating-protected-routes) instead.
+All runtime knobs live in `plugin/.claude-plugin/plugin.json` and are editable via `/plugin`. None of them is a secret: the plugin stores no passwords or API keys. Logged-in testing uses saved Playwright login files (see [Authenticating protected routes](#authenticating-protected-routes)).
 
 | Setting | Default | Purpose |
 |---|---|---|
@@ -551,16 +563,12 @@ All runtime knobs live in `.claude-plugin/plugin.json` and are editable via `/pl
 | `parallel_agents` | `3` | Concurrent `page-analyzer` agents during init/scan/sync (1–12). |
 | `parallel_test_authors` | `4` | Concurrent `test-author` agents during init/scan/sync (1–16). |
 | `parallel_test_runners` | `3` | Concurrent `test-runner` agents during `/qa-my-app:run-all` (1–12). |
-| `browser_engine` | `playwright` | Browser-automation engine the browser agents drive: `playwright` (default, all browsers, full fidelity), `chrome-devtools` (Chrome-only, perf + Lighthouse), `stagehand` (Browserbase cloud, AI act/observe/extract — experimental). See [docs/browsers/](docs/browsers/README.md). |
-| `browser_channel` | `chromium` | For `playwright` / `chrome-devtools`: `chromium`, `chrome`, `msedge`, `firefox`, `webkit`. Ignored by `stagehand`. |
-| `browser_headless` | `true` | Set false to watch agents work. Ignored by `stagehand` (cloud is always headless). |
-| `browserbase_api_key` | _empty (sensitive)_ | Only used by `stagehand`. OS keychain only, never substituted into skill/agent content. `/qa-my-app:init` writes a placeholder into the generated browser agents; the `PostToolUse` hook ([`scripts/resolve-browser-secrets.mjs`](scripts/resolve-browser-secrets.mjs)) resolves it from its own hook-process environment afterward — never visible to Claude. See [docs/browsers/stagehand.md](docs/browsers/stagehand.md#configuration). |
+| `browser_engine` | `playwright` | Browser-automation engine the browser agents drive: `playwright` (default, all browsers, full fidelity, the only engine that supports logged-in testing) or `chrome-devtools` (Chrome-only, perf + Lighthouse; protected pages report BLOCKED). See [docs/browsers/](docs/browsers/README.md). |
+| `browser_channel` | `chromium` | `chromium`, `chrome`, `msedge`, `firefox`, `webkit` (`chrome-devtools` supports Chrome only). |
+| `browser_headless` | `true` | Set false to watch agents work. |
 | `settle_ms` | `5000` | Wait after navigation before snapshot (0–60000). |
-| `auth_mode` | `none` | `none` / `shared-credentials` / `storage-state` / `per-role`. See [Authenticating protected routes](#authenticating-protected-routes). |
-| `auth_username` | _empty_ | Single shared username, used when `auth_mode = shared-credentials`. |
-| `auth_password` | _empty (sensitive)_ | OS keychain only. **Not readable by the skills** — Claude Code never substitutes `sensitive` config into skill or agent content. Put the password in `auth.local.json` as a `${ENV_VAR}` reference instead; see [Authenticating protected routes](#authenticating-protected-routes). |
-| `auth_storage_state_path` | _empty_ | Playwright storage-state JSON file. |
-| `auth_credentials_file` | _empty_ | Per-role credential map for `auth_mode = per-role` (default `QA-tests/.qa-catalog/auth.local.json`). Gitignored; passwords referenced via `${ENV_VAR}`. |
+| `auth_mode` | `none` | `none` / `storage-state` / `per-role`. See [Authenticating protected routes](#authenticating-protected-routes). |
+| `auth_storage_state_path` | _empty_ | Playwright storage-state JSON file you saved after logging in yourself; used when `auth_mode = storage-state`. Loaded by the browser process; never read by Claude. Keep it gitignored. |
 | `default_role` | `anonymous` | Assumed role when guards don't restrict. |
 | `available_roles` | _empty_ | Multi-value list (`multiple: true`) of roles the app supports — cross-referenced against route guards. |
 | `task_depth` | `deep` | `deep` / `standard` / `smoke`. |
@@ -571,60 +579,34 @@ All runtime knobs live in `.claude-plugin/plugin.json` and are editable via `/pl
 
 ## Authenticating protected routes
 
-Every password reaches the browser the same way: through `QA-tests/.qa-catalog/auth.local.json`, which is gitignored and holds **no literal secrets** — only usernames, storageState paths, and `${ENV_VAR}` references. [`scripts/auth-resolve.mjs`](scripts/auth-resolve.mjs) interpolates the env vars at run time and never writes a secret anywhere.
+QA My App never asks for or handles passwords. You log in to your app yourself, save the browser's storage state (cookies + localStorage) to a file, and the Playwright browser process loads that file when it starts. Claude never reads the file. Because the session is loaded by the browser, httpOnly session cookies work.
 
-> **Why not the `auth_password` setting?** Claude Code stores `sensitive: true` plugin config in the OS keychain and — by design — **never substitutes it into skill or agent content** ([docs](https://code.claude.com/docs/en/plugins-reference#user-configuration)). A skill that wrote `${user_config.auth_password}` into a subagent payload would hand the runner that literal string, not your password. Sensitive values only reach *hook* processes, as `CLAUDE_PLUGIN_OPTION_<KEY>`. So the credential file is the supported path, and it's the one every auth mode uses.
+There are three `auth_mode` values:
 
-`/qa-my-app:init` scaffolds the file and gitignores it. Fill in the roles you need:
+| `auth_mode` | Behaviour |
+|---|---|
+| `none` | Every route is tested anonymously. Protected pages report BLOCKED. |
+| `storage-state` | One saved login (`auth_storage_state_path`) is used for every protected route. |
+| `per-role` | A saved login per role, listed in `QA-tests/.qa-catalog/auth.local.json`. `/qa-my-app:init` (Phase 0.5) writes a `qa-page-analyzer-<role>` / `qa-test-runner-<role>` agent pair per role whose Playwright process starts with `--storage-state <that role's file>`. |
 
-```jsonc
+To capture a storage state, follow [Playwright's authentication guide](https://playwright.dev/docs/auth): log in once per role and save the state to `QA-tests/.qa-catalog/state/<role>.json`. Never commit that folder; `/qa-my-app:init` adds `QA-tests/.qa-catalog/state/` to `.gitignore`.
+
+`auth.local.json` (version 2) maps roles to saved logins:
+
+```json
 {
-  "version": 1,
+  "version": 2,
   "defaultRole": "anonymous",
   "roles": {
     "anonymous": { "authMode": "none" },
-
-    // shared-credentials: one login reused across protected routes.
-    // Point `defaultRole` here if that's your whole auth story.
-    "admin": {
-      "authMode": "shared-credentials",
-      "loginUrl": "/login",
-      "username": "admin@acme.test",
-      "password": "${QA_CRED_ADMIN_PASSWORD}"   // resolved from the environment
-    },
-
-    // storage-state: reuse a saved Playwright session, no login flow at all.
-    "user": {
-      "authMode": "storage-state",
-      "storageStatePath": ".qa-catalog/state/user.json"
-    }
+    "admin": { "authMode": "storage-state", "storageStatePath": "QA-tests/.qa-catalog/state/admin.json" }
   }
 }
 ```
 
-Export the referenced variables before a run:
+Paths resolve from the project root. Check what resolves with `node "<plugin folder>/scripts/auth-resolve.mjs" --status` (or `/qa-my-app:status`).
 
-```bash
-export QA_CRED_ADMIN_PASSWORD='…'
-```
-
-Check what resolves — output is redacted, so it's safe to paste into an issue:
-
-```bash
-node scripts/auth-resolve.mjs --status
-```
-
-```text
-QA Credentials (per-role)
-=========================
-  source: QA-tests/.qa-catalog/auth.local.json
-  default role: anonymous
-  ✓ anonymous: none
-  ✓ admin: shared-credentials
-  ✗ manager: shared-credentials — missing QA_CRED_MANAGER_PASSWORD
-```
-
-`/qa-my-app:status` surfaces the same line, and any role that fails to resolve has its tasks reported **BLOCKED** rather than silently failing with an empty password. `auth_mode = per-role` looks up each task's required role in this file; `shared-credentials` and `storage-state` resolve `default_role` from it.
+Limits: saved logins work on the Playwright engine only (on `chrome-devtools`, protected pages report BLOCKED), and when a saved session has expired, tasks for that role report BLOCKED until you save a fresh state.
 
 ---
 
@@ -636,15 +618,13 @@ QA My App is **browser-engine agnostic**. The two browser-driving agents talk to
 |---|---|---|---|---|
 | `playwright` *(default)* | `@playwright/mcp` | Chromium, Chrome, Edge, Firefox, WebKit | Local process per spawn | **Default.** Full screenshot / console / network fidelity, cross-browser, isolated local processes. |
 | `chrome-devtools` | `chrome-devtools-mcp` | Chrome / Chrome for Testing only | Local process per spawn | DevTools-grade performance traces, Lighthouse audits, deep network + console. |
-| `stagehand` | Browserbase MCP (Stagehand) | Cloud (Browserbase) | Remote session per spawn | AI-driven `act` / `observe` / `extract`, no local browser. **Experimental** — limited screenshot/console/network capture. |
 
-**To switch engines:** set `browser_engine` in `/plugin`, then re-run `/qa-my-app:init` (or edit the `mcpServers:` block in your project's `.claude/agents/qa-page-analyzer.md` and `qa-test-runner.md` and commit). Full per-engine setup, requirements, and caveats live in **[docs/browsers/](docs/browsers/README.md)**:
+**To switch engines:** set `browser_engine` in `/plugin`, then delete the browser agent files in `.claude/agents/` and re-run `/qa-my-app:init` (or edit the `mcpServers:` block in those files and commit). Full per-engine setup, requirements, and caveats live in **[docs/browsers/](docs/browsers/README.md)**:
 
 - [Playwright (default)](docs/browsers/playwright.md)
 - [Chrome DevTools](docs/browsers/chrome-devtools.md)
-- [Stagehand / Browserbase](docs/browsers/stagehand.md)
 
-> For full-fidelity QA runs (the screenshot-heavy `result.md` schema), stay on `playwright` or `chrome-devtools`. The Stagehand/Browserbase engine is best for AI-driven exploratory acts and does not expose screenshot/console/network primitives.
+> Both engines expose the screenshot, console and network primitives the `result.md` schema needs. Choose `playwright` for logged-in testing.
 
 ---
 
@@ -652,35 +632,33 @@ QA My App is **browser-engine agnostic**. The two browser-driving agents talk to
 
 | Want to… | Edit |
 |---|---|
-| Change task markdown template | [agents/test-author.md](agents/test-author.md) |
-| Change result.md schema | [agents/qa-test-runner.md](agents/qa-test-runner.md) (update [scripts/verify-result.mjs](scripts/verify-result.mjs) and [scripts/results-index.mjs](scripts/results-index.mjs) parsers to match) |
-| Add a framework | [scripts/detect-framework.mjs](scripts/detect-framework.mjs) + [agents/route-discoverer.md](agents/route-discoverer.md) |
-| Change validation-probing depth | [agents/qa-page-analyzer.md](agents/qa-page-analyzer.md) |
-| Restyle the HTML run dashboard | [templates/report.html](templates/report.html) (consumed by [scripts/render-report.mjs](scripts/render-report.mjs)) |
+| Change task markdown template | [agents/test-author.md](plugin/agents/test-author.md) |
+| Change result.md schema | [agents/qa-test-runner.md](plugin/agents/qa-test-runner.md) (update [scripts/verify-result.mjs](plugin/scripts/verify-result.mjs) and [scripts/results-index.mjs](plugin/scripts/results-index.mjs) parsers to match) |
+| Add a framework | [scripts/detect-framework.mjs](plugin/scripts/detect-framework.mjs) + [agents/route-discoverer.md](plugin/agents/route-discoverer.md) |
+| Change validation-probing depth | [agents/qa-page-analyzer.md](plugin/agents/qa-page-analyzer.md) |
+| Restyle the HTML run dashboard | [templates/report.html](plugin/templates/report.html) (consumed by [scripts/render-report.mjs](plugin/scripts/render-report.mjs)) |
 | Change parallel batch sizes | `/plugin` → `parallel_agents` / `parallel_test_authors` / `parallel_test_runners` |
 | Switch task depth | `/plugin` → `task_depth` |
-| Disable a Claude hook | edit [hooks/hooks.json](hooks/hooks.json) |
-| Disable the Git pre-commit guard | `rm .git/hooks/pre-commit` (re-installs on next `/qa-my-app:init`) |
+| Remove the optional Git pre-commit guard | `rm .git/hooks/pre-commit` |
 
 ---
 
 ## Claude Code compliance notes
 
-The plugin is validated against the published Claude Code contract (manifest, skill, sub-agent, hook references). Verified properties:
+The plugin is validated against the published Claude Code contract (manifest, skill, sub-agent references) and by the directory profile. Verified properties:
 
-- Validation passes in both modes CI runs: `claude plugin validate .` checks `marketplace.json` (schema, duplicate names, source-path traversal, version match), and `claude plugin validate ./.claude-plugin/plugin.json` checks the plugin manifest. Both run with `--strict` in CI (or equivalently via `npx -y @anthropic-ai/claude-code plugin validate …` from a clean shell without a global `claude` install).
-- Self-marketplace: `.claude-plugin/marketplace.json` follows the documented [marketplace schema](https://code.claude.com/docs/en/plugin-marketplaces) so the same repo is both the plugin source and a one-plugin catalog. Users install via `/plugin marketplace add elwizard33/qa-my-app` + `/plugin install qa-my-app@qa-my-app` — the canonical flow ([docs](https://code.claude.com/docs/en/discover-plugins)).
+- Validation passes in both modes CI runs: `claude plugin validate .` checks `marketplace.json` (schema, duplicate names, source-path traversal, version match), and `claude plugin validate ./plugin/.claude-plugin/plugin.json` checks the plugin manifest, and `claude plugin validate ./plugin --profile directory` runs the local subset of the plugin directory's rules. The first two run with `--strict` in CI (or equivalently via `npx -y @anthropic-ai/claude-code plugin validate …` from a clean shell without a global `claude` install).
+- Self-marketplace: `.claude-plugin/marketplace.json` (its entry points at `./plugin`) follows the documented [marketplace schema](https://code.claude.com/docs/en/plugin-marketplaces) so the same repo is both the plugin source and a one-plugin catalog. Users install via `/plugin marketplace add elwizard33/qa-my-app` + `/plugin install qa-my-app@qa-my-app` — the canonical flow ([docs](https://code.claude.com/docs/en/discover-plugins)).
 - **Orchestration follows the canonical "parallel research" pattern** from the [sub-agents docs](https://code.claude.com/docs/en/sub-agents): main session = supervisor, focused subagents run in parallel and report results back. Agent teams ([docs](https://code.claude.com/docs/en/agent-teams)) were considered and rejected — they're flagged experimental, require an env-flag opt-in, and the split-pane mode needs tmux or iTerm2 ("isn’t supported in VS Code’s integrated terminal, Windows Terminal, or Ghostty"). For uniform, non-conversational work like "drive each route and write a result.md" the subagent fan-out gives the same parallelism at a fraction of the token cost and zero environmental dependencies.
 - All subagents use `model: inherit` — the user's session model is honored, never hardcoded.
-- Plugin-shipped subagents omit the banned frontmatter fields (`hooks`, `mcpServers`, `permissionMode`). The two browser-driving agents (`qa-page-analyzer`, `qa-test-runner`) declare inline `mcpServers` — a capability silently ignored on plugin agents per the [docs](https://code.claude.com/docs/en/sub-agents#scope-mcp-servers-to-a-subagent) — so they run at **project scope**. To stop them from *also* loading as broken plugin-namespaced duplicates (`qa-my-app:qa-page-analyzer` with no browser, wasting session context), `plugin.json` declares an explicit `agents` allowlist of only the four true plugin subagents (`route-discoverer`, `test-author`, `catalog-reconciler`, `result-reviewer`). The two browser agents ship in `agents/` purely as templates that `/qa-my-app:init` Phase 0 copies into `.claude/agents/`. Pointing the `agents` allowlist into the default `agents/` folder raises no `/doctor` warning per the [reference](https://code.claude.com/docs/en/plugins-reference#path-behavior-rules).
+- Plugin-shipped subagents omit the banned frontmatter fields (`hooks`, `mcpServers`, `permissionMode`). The two browser-driving agents (`qa-page-analyzer`, `qa-test-runner`) declare inline `mcpServers` — a capability silently ignored on plugin agents per the [docs](https://code.claude.com/docs/en/sub-agents#scope-mcp-servers-to-a-subagent) — so they run at **project scope**. To stop them from *also* loading as broken plugin-namespaced duplicates (`qa-my-app:qa-page-analyzer` with no browser, wasting session context), `plugin.json` declares an explicit `agents` allowlist of only the four true plugin subagents (`route-discoverer`, `test-author`, `catalog-reconciler`, `result-reviewer`). The two browser agents ship in `plugin/agents/` purely as templates that `/qa-my-app:init` Phase 0 copies into `.claude/agents/`. Pointing the `agents` allowlist into the default `agents/` folder raises no `/doctor` warning per the [reference](https://code.claude.com/docs/en/plugins-reference#path-behavior-rules).
 - Invocation control is scoped to risk. The five skills that overwrite the catalog or spawn browser runs (`init`, `scan`, `sync`, `run`, `run-all`) set `disable-model-invocation: true` so Claude can't auto-trigger a destructive or costly operation; the read-only `status` and the change-scoped `verify` omit it so Claude can reach them from natural phrasing. Per the [skills docs](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill), that flag also removes a skill's description from context entirely — which is why the five manual-only skills carry **no** `when_to_use` block at all (trigger phrases there could never fire); only the two model-invocable skills (`status`, `verify`) declare one.
 - All workflow skills declare every spawned agent in `allowed-tools` — plugin-scope ids (`Agent(qa-my-app:route-discoverer)`, `Agent(qa-my-app:test-author)`, `Agent(qa-my-app:catalog-reconciler)`, `Agent(qa-my-app:result-reviewer)`) and project-scope ids (`Agent(qa-page-analyzer)`, `Agent(qa-test-runner)`).
-- **Every verdict is checked twice.** Mechanically by `scripts/verify-result.mjs` (schema, verdict consistency, screenshot count cross-checks — blocking `issues`; suspicious-verdict signals like `PASS with console errors` or byte-identical captures — non-blocking `warnings`), then visually: the runner inspects each screenshot as it captures it, and the skills' **vision spot-check** (canonical contract in [agents/result-reviewer.md](agents/result-reviewer.md)) compares the images to the claims in `result.md` — in-conversation for small batches, fanned out to `qa-my-app:result-reviewer` above 12 images. A mismatch flows through the same one-retry path as a schema failure.
-- `hooks/hooks.json` uses exec form (`command + args`), seconds-based timeouts, and `async: true` for the observational `PostToolUse` hook.
-- Sensitive `userConfig` fields are `sensitive: true` and exposed only via env vars (`CLAUDE_PLUGIN_OPTION_<KEY>`).
+- **Every verdict is checked twice.** Mechanically by `plugin/scripts/verify-result.mjs` (schema, verdict consistency, screenshot count cross-checks — blocking `issues`; suspicious-verdict signals like `PASS with console errors` or byte-identical captures — non-blocking `warnings`), then visually: the runner inspects each screenshot as it captures it, and the skills' **vision spot-check** (canonical contract in [agents/result-reviewer.md](plugin/agents/result-reviewer.md)) compares the images to the claims in `result.md` — in-conversation for small batches, fanned out to `qa-my-app:result-reviewer` above 12 images. A mismatch flows through the same one-retry path as a schema failure.
+- The plugin ships no hooks, no inline shell, no `#!` or `.sh` files, no remote MCP server and no credential handling; `tests/directory-policy.test.mjs` enforces this over `plugin/`.
 - Every path reference uses `${CLAUDE_PLUGIN_ROOT}` so the plugin works regardless of install location.
 - Subagents cannot spawn other subagents (per Claude docs). The parallel run-all orchestrator therefore lives in the **skill** layer (main session), which fans work out to N `qa-test-runner` subagents in batches.
-- The nine Node helpers under `scripts/` — the deterministic backbone: drift detection, the `result.md` schema gate, credential resolution, the run dashboard — are covered by **54 behavioural tests** under [`tests/`](tests/), run in CI on every push. Built on the stdlib [`node:test`](https://nodejs.org/api/test.html) runner, so the repo keeps its zero-dependency posture: `npm test` needs no install. Tests assert on both stdout JSON **and exit codes**, since `catalog-diff --precommit`, `auth-resolve`, and `verify-result` all signal through the exit code. The suite is mutation-checked — deliberately breaking a rule makes exactly the test that covers it fail.
+- The Node helpers under `plugin/scripts/` — the deterministic backbone: drift detection, the `result.md` schema gate, saved-login resolution, the run dashboard — are covered by **80 tests** under [`tests/`](tests/), run in CI on every push. Built on the stdlib [`node:test`](https://nodejs.org/api/test.html) runner, so the repo keeps its zero-dependency posture: `npm test` needs no install. Tests assert on both stdout JSON **and exit codes**, since `catalog-diff --precommit`, `auth-resolve`, and `verify-result` all signal through the exit code. The suite is mutation-checked — deliberately breaking a rule makes exactly the test that covers it fail.
 - Issue-tracker MCPs (GitHub/Jira/ADO) are configured by the user at user-scope via `claude mcp add`, per [MCP docs](https://code.claude.com/docs/en/mcp). The plugin only prompts and prints the commands — it never stores credentials in the manifest.
 
 ---

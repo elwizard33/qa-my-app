@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: The full component breakdown — every script, agent, and hook, and why each runs where it does.
+description: The full component breakdown — every script and agent, and why each runs where it does.
 ---
 
 ## High-level flow
@@ -34,18 +34,14 @@ flowchart TD
 | Subagent (**project**) | `qa-page-analyzer` | Drives one route in an isolated browser process. Installed to `.claude/agents/` by `init` Phase 0 because plugin-shipped agents can't declare inline `mcpServers`. |
 | Subagent (**project**) | `qa-test-runner` | Executes one task end-to-end → `result.md` + screenshots. Same project-scope reasoning as the analyzer. |
 | Script | `detect-framework.mjs` | Detects framework, languages, package manager, build tool, UI libs, validators, etc. |
-| Script | `catalog-diff.mjs` | Drift detector. Modes: `--json`, `--silent`, `--notify`, `--precommit`, `--session-start`, `--post-tool`. |
+| Script | `catalog-diff.mjs` | Drift detector. Modes: `--json`, `--silent`, `--notify`, `--precommit` (for a user-installed git hook). |
 | Script | `change-scope.mjs` | Maps changed source files (working tree default; `--staged`, `--branch [base]`, `--files`) onto `catalog.routes[].sourceFile`/`layoutChain` → the routes + tasks `/qa-my-app:verify` should re-author and run. |
 | Script | `fingerprint.mjs` | SHA-256 each cataloged source file → `.qa-catalog/fingerprints.json`. |
 | Script | `verify-result.mjs` | Schema gate on `result.md` before the runner's output enters the run. |
 | Script | `results-index.mjs` | Maintains `history.json`, `latest.json`, and per-task pointers. |
 | Script | `status.mjs` | Read-only inventory aggregator for `/qa-my-app:status`: browser-agent install state, route/task counts, integrations, last-run totals. Supports `--json`. |
-| Script | `auth-resolve.mjs` | Read-only per-role credential resolver. Reads the gitignored `QA-tests/.qa-catalog/auth.local.json`, interpolates `${ENV_VAR}` passwords, returns the `credentialsByRole` map (or a redacted status via `--status`). Never writes secrets. |
+| Script | `auth-resolve.mjs` | Read-only checker for the per-role login map. Reads the gitignored `QA-tests/.qa-catalog/auth.local.json`, reports per role whether its saved Playwright storage-state file exists and which browser-agent slug serves it (`--json`, `--role`, `--status`). Handles no secrets and never reads a saved login. |
 | Script | `render-report.mjs` | Renders the self-contained `report.html` dashboard from the live `task-queue.json`. |
-| Script | `install-precommit.sh` | Drops the Git pre-commit guard during `init`. Resolves its own real plugin-install path once, at install time, and bakes that one path into the generated hook. |
-| Script | `resolve-browser-secrets.mjs` | `PostToolUse` hook. Patches the Stagehand/Browserbase placeholder in the project-level browser agents with `CLAUDE_PLUGIN_OPTION_BROWSERBASE_API_KEY`, available only to hook processes — the real key never reaches Claude's context. |
-| Hook | `SessionStart (matcher: startup)` | Injects drift context into Claude's session via `hookSpecificOutput.additionalContext`. |
-| Hook | `PostToolUse Write\|Edit` | Two async handlers after every file edit: drift re-check and Browserbase secret resolution. Neither blocks the tool loop. |
 | MCP | `playwright` | Declared **inline** on the project-scope browser agents so each parallel spawn gets its own dedicated process. The plugin ships no `.mcp.json` — a session-level server would load browser tool descriptions into every main conversation for no benefit. |
 
 ## Why two project-scope agents

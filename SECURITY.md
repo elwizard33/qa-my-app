@@ -23,7 +23,7 @@ issue.** Instead, file a private report via:
 
 Please include:
 
-1. A description of the issue and the affected surface (skill, agent, hook, MCP
+1. A description of the issue and the affected surface (skill, agent, MCP
    server, helper script, or `userConfig` field).
 2. Steps to reproduce.
 3. Your assessment of impact (data exposure, sandbox escape, prompt injection,
@@ -41,13 +41,13 @@ local filesystem and shell access. The plugin itself adds:
 
 | Surface | Trust posture |
 |---|---|
-| `hooks/hooks.json` | Runs `node ${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs` on `SessionStart` and after every `Write`/`Edit`/`MultiEdit`. Both are pure stdlib Node scripts — no network, no eval, no shell exec. |
-| `scripts/*.mjs` | All helpers ship as plain ES modules. No `child_process`, no `fetch` to remote hosts, no dynamic `import()` of user-controlled paths. Verify by reading the sources. |
-| `scripts/install-precommit.sh` | Writes a git `pre-commit` hook into the **target** project. Runs only when the user explicitly invokes the install script — never automatically. |
-| Bundled Playwright MCP | Drives a real browser against the URL given in `userConfig.dev_url` (or auto-detected from the project's framework manifest). Uses the user's local Playwright cache. The MCP server is hosted by the user's machine — no external services. |
-| `userConfig.auth_password` | Marked `sensitive: true`. Stored in the OS keychain via Claude Code's secure storage. Never substituted into rendered prompts. |
-| `QA-tests/.qa-catalog/auth.local.json` (per-role credential map) | **Gitignored** by `/qa-my-app:init`. Holds only non-secret usernames + storageState paths + `${ENV_VAR}` references — never a literal password. `scripts/auth-resolve.mjs` interpolates the env vars at resolution time; it is read-only and never writes secrets. Status reports redact every value. Per-role Playwright sessions live under `QA-tests/.qa-catalog/state/` (also gitignored). |
-| `userConfig.auth_username`, `dev_url`, `default_role`, `available_roles`, `auth_storage_state_path`, `auth_credentials_file`, etc. | Non-sensitive. Stored in `settings.json`. |
+| Hooks | None. v2 ships no hooks of any type. Drift is reported on demand by `/qa-my-app:status` and `/qa-my-app:sync`. |
+| `plugin/scripts/*.mjs` | All helpers ship as plain ES modules, always run with `node`. No `#!` lines, no shell scripts, no `child_process`, no `fetch` to remote hosts, no dynamic `import()` of user-controlled paths. Verify by reading the sources. |
+| Browser MCP (Playwright or Chrome DevTools) | Declared inline on the project-level browser agents as a pinned stdio server (`@playwright/mcp@0.0.78` or `chrome-devtools-mcp@1.6.0`) fetched by your Node.js package runner. Drives a real browser against the URL given in `userConfig.dev_url` (or auto-detected from the project's framework manifest). No remote MCP server and no external service. |
+| Credentials | The plugin stores and handles none: no passwords, no API keys, no `sensitive` settings. Logged-in testing uses a Playwright storage-state file that you save yourself after logging in. |
+| `QA-tests/.qa-catalog/auth.local.json` (per-role login map) | **Gitignored** by `/qa-my-app:init`. Holds only role names and paths to saved storage-state files. `auth-resolve.mjs` is read-only: it checks that each file exists and never reads its contents. |
+| `QA-tests/.qa-catalog/state/<role>.json` (saved logins) | **Gitignored** by `/qa-my-app:init`. A saved login is a live session: never commit it, and rotate the session if one leaks. It is loaded by the browser agent's Playwright process (`--storage-state`); Claude never reads it. |
+| `userConfig` (`dev_url`, `default_role`, `available_roles`, `auth_mode`, `auth_storage_state_path`, etc.) | Non-sensitive. Stored in `settings.json`. |
 
 ## Out of scope
 
@@ -68,9 +68,8 @@ browser-driving agents (`qa-page-analyzer`, `qa-test-runner`) run at project
 scope — they declare inline `mcpServers` and are copied into `.claude/agents/`
 by `/qa-my-app:init`, so a malicious target site cannot escalate privilege
 through a runner. The supervisor validates every `result.md` against
-`scripts/verify-result.mjs` before treating its contents as authoritative.
+`plugin/scripts/verify-result.mjs` before treating its contents as authoritative.
 
-Sensitive `userConfig` values (currently only `auth_password`) are never
-substituted into skill/agent rendered content — only into `mcpServers.env`. This
-prevents the LLM context from observing the secret even when the secret is in
-use.
+Saved logins are loaded by the browser process, never read by Claude or placed
+in a prompt, and the plugin has no `sensitive` settings. A report that finds a
+password, key or cookie anywhere in the plugin or its output is a security issue.

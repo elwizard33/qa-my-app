@@ -21,24 +21,28 @@ please follow the process below so review is fast.
    command, and every existing install. The user-visible `displayName` is
    "QA My App"; that's the only brand-level lever.
    The two browser-driving agents (`qa-page-analyzer`, `qa-test-runner`) are
-   project-scope, not plugin-namespaced — they live in `agents/` as templates
+   project-scope, not plugin-namespaced — they live in `plugin/agents/` as templates
    that `/qa-my-app:init` Phase 0 copies into the user's `.claude/agents/`.
 
 ## Repo layout
 
 ```
 .claude-plugin/
-  plugin.json        # plugin manifest (single source of truth)
-  marketplace.json   # marketplace catalog so users can /plugin install
-agents/              # 3 plugin-shipped subagents + 2 project-scope templates
-                     # (route-discoverer, test-author, catalog-reconciler are
-                     #  plugin-namespaced; qa-page-analyzer + qa-test-runner are
-                     #  copied to .claude/agents/ by /qa-my-app:init Phase 0
-                     #  so they can declare inline mcpServers)
-skills/              # 7 slash-command skills (init, scan, sync, status, run, run-all, verify)
-hooks/hooks.json     # SessionStart + PostToolUse
-scripts/             # Pure-stdlib Node helpers + the precommit installer
+  marketplace.json   # marketplace catalog; its entry points at ./plugin
+plugin/              # the only folder the plugin directory scans and ships
+  .claude-plugin/
+    plugin.json      # plugin manifest (single source of truth)
+  agents/            # 4 plugin-shipped subagents + 2 project-scope templates
+                     # (route-discoverer, test-author, catalog-reconciler and
+                     #  result-reviewer are plugin-namespaced; qa-page-analyzer +
+                     #  qa-test-runner are copied to .claude/agents/ by
+                     #  /qa-my-app:init Phase 0 so they can declare inline mcpServers)
+  skills/            # 7 slash-command skills (init, scan, sync, status, run, run-all, verify)
+  scripts/           # Pure-stdlib Node helpers (no hooks, no .sh, no #! lines)
+  templates/         # report.html
                      # (no .mcp.json — browser MCP is inline on the project-level agents)
+tests/               # node:test suite, including directory-policy.test.mjs
+tools/               # repo-only tooling (strip-png-metadata.mjs), never shipped
 docs/AUDIT.md        # Single living audit log — append Pass N section per audit
 ```
 
@@ -52,6 +56,7 @@ The single living audit log lives at [docs/AUDIT.md](docs/AUDIT.md).
    ```bash
    npm test          # node --test "tests/*.test.mjs" — no install needed
    npm run validate  # plugin validate --strict on both manifests
+   claude plugin validate ./plugin --profile directory   # local subset of the directory's rules
    ```
 3. If you changed a `.mjs` script's behaviour, **add or update a test** under
    `tests/`. The suite uses the built-in `node:test` runner and has no
@@ -62,7 +67,7 @@ The single living audit log lives at [docs/AUDIT.md](docs/AUDIT.md).
 
 ## Adding a subagent
 
-- Place under `agents/<name>.md`.
+- Place under `plugin/agents/<name>.md`.
 - Frontmatter requirements: `model: inherit`, `memory: project`. Optional:
   `effort: low|medium|high`, `maxTurns: N`, `tools: [...]`,
   `disallowedTools: [...]`.
@@ -74,7 +79,8 @@ The single living audit log lives at [docs/AUDIT.md](docs/AUDIT.md).
 
 ## Adding a skill
 
-- Place under `skills/<name>/SKILL.md`.
+- Place under `plugin/skills/<name>/SKILL.md`.
+- Never use inline shell (`` !` `` or a ```` ```! ```` block) — tell Claude which command to run instead. The plugin directory refuses inline shell.
 - Frontmatter requirements: `description`, plus `when_to_use` when the skill is
   model-invocable.
 - **Invocation policy.** Any skill that overwrites the catalog or spawns a browser
@@ -86,19 +92,13 @@ The single living audit log lives at [docs/AUDIT.md](docs/AUDIT.md).
   entirely, so a `when_to_use` block on such a skill is inert.
 - Skill name is derived from the directory; do not set `name:`.
 
-## Adding a hook
+## Hooks
 
-- Edit `hooks/hooks.json`. Use exec form (`type: "command"`, `command`, `args`).
-- Timeouts are in **seconds**, not milliseconds. See [F-013 in
-  docs/AUDIT.md](docs/AUDIT.md#f-013).
-- `async: true` is valid only on `type: "command"` hooks. See [F-005 in
-  docs/AUDIT.md](docs/AUDIT.md#f-005).
-- Reference scripts as `${CLAUDE_PLUGIN_ROOT}/scripts/<name>.mjs` — never
-  absolute paths.
+Do not add hooks. The plugin directory refuses hooks of every type from non-Verified organizations, so the plugin ships none (`tests/directory-policy.test.mjs` enforces it). Reference scripts from skills as `${CLAUDE_PLUGIN_ROOT}/scripts/<name>.mjs` — never absolute paths.
 
 ## Releasing
 
-1. Bump `version` in [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json)
+1. Bump `version` in [`plugin/.claude-plugin/plugin.json`](plugin/.claude-plugin/plugin.json)
    and the top-level `version` in
    [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json). Keep the
    two in sync. The marketplace `plugins[0]` entry has **no** `version` field by
@@ -117,7 +117,7 @@ the canonical source of truth for what each release changes.
 ## Distribution channels
 
 This repo is a **self-marketplace**: `.claude-plugin/marketplace.json` points
-`source: "./"` at the plugin root, so the same repo is both the plugin and a
+`source: "./plugin"` at the plugin folder, so the same repo is both the plugin and a
 one-plugin catalog. Three ways it reaches users:
 
 **A — This repo, directly.** Works today, no approval needed:
@@ -165,8 +165,8 @@ the self-serve routes are A (this repo) and B (the directory).
 
 ## Testing
 
-The nine helpers under `scripts/` are the deterministic backbone of the plugin —
-drift detection, the result-schema gate, credential resolution. They're covered
+The Node helpers under `plugin/scripts/` are the deterministic backbone of the plugin —
+drift detection, the result-schema gate, saved-login resolution. They're covered
 by a suite under `tests/` built on Node's built-in
 [`node:test`](https://nodejs.org/api/test.html) runner, so there is **nothing to
 install**:
@@ -189,8 +189,8 @@ Guidelines when adding tests:
 - **Assert on the contract, not the implementation.** These scripts are consumed
   by skills via their stdout JSON and exit code; that's the surface to pin.
 - **Cover the failure path.** The valuable tests here are the ones that catch a
-  result claiming `PASS` while a test case failed, or a credential silently
-  resolving to an empty password.
+  result claiming `PASS` while a test case failed, or a saved login silently
+  resolving when its file is missing.
 - **Check your test can fail.** Break the code deliberately and confirm the test
   catches it before you trust it. A suite that has never failed proves nothing.
 - Name tests as statements about behaviour, so a failure reads as a bug report.

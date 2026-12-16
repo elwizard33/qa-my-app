@@ -67,7 +67,6 @@ export default defineConfig({
             { label: 'Overview', slug: 'browsers' },
             { label: 'Playwright (default)', slug: 'browsers/playwright' },
             { label: 'Chrome DevTools', slug: 'browsers/chrome-devtools' },
-            { label: 'Stagehand / Browserbase', slug: 'browsers/stagehand' },
           ],
         },
       ],

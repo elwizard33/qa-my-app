@@ -21,14 +21,14 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 
 ## At a glance
 
-6 slash commands · 6 subagents · pluggable browser engine (Playwright default · Chrome DevTools · Stagehand/Browserbase) · 9 supported frameworks · 3 issue-tracker integrations (GitHub / Jira / Azure DevOps) · strict-validated by CI on every push · **zero test code to write**.
+6 slash commands · 6 subagents · pluggable browser engine (Playwright default · Chrome DevTools) · 9 supported frameworks · 3 issue-tracker integrations (GitHub / Jira / Azure DevOps) · strict-validated by CI on every push · **zero test code to write**.
 
 <CardGrid stagger>
   <Card title="Auto-discovers your stack" icon="magnifier">
     Next.js, Remix, SvelteKit, Angular, Vue, Vite+React, Blazor, Flutter web, plain HTML — if it serves HTTP it's testable. Languages, package manager, build tool, UI libs, validators and existing test frameworks are detected too.
   </Card>
   <Card title="Drives a real browser" icon="laptop">
-    A dedicated browser MCP per agent, isolated contexts, every form field probed, every modal opened, every destructive button rehearsed. Playwright by default, with Chrome DevTools and Stagehand as drop-in alternatives.
+    A dedicated browser MCP per agent, isolated contexts, every form field probed, every modal opened, every destructive button rehearsed. Playwright by default, with Chrome DevTools as a drop-in alternative.
   </Card>
   <Card title="Runs at platform scale" icon="rocket">
     Parallel browser agents fan out across the whole app. A 30-route SPA full regression goes from ~40 minutes serial to ~7 minutes at `parallel_test_runners: 6`.
@@ -40,7 +40,7 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     Every result is checked twice: a schema/cross-check pass, then a vision spot-check that reads the actual screenshot and overrides a PASS or FAIL claim that doesn't match what's on screen. A false verdict has to fool both a parser and a vision model.
   </Card>
   <Card title="Stays in sync with your code" icon="approve-check">
-    A Git pre-commit hook + Claude session hooks fingerprint every analysed source file and flag drift the moment a UI changes — so the next run tests what the UI actually does, not a stale plan.
+    Every analysed source file is fingerprinted, and `/qa-my-app:status` and `/qa-my-app:sync` report drift on demand (no hooks; an optional Git pre-commit guard is a copy-paste snippet) — so the next run tests what the UI actually does, not a stale plan.
   </Card>
   <Card title="Reviewable, replayable runs" icon="open-book">
     Every run lands in `QA-tests/results/runs/<UTC-timestamp>/` with a schema-rigid `result.md` per task, embedded screenshots, an append-only history, and a self-contained auto-refreshing `report.html` dashboard.

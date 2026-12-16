@@ -104,10 +104,25 @@
 | F-091 | 🟢 Low | `hooks/hooks.json` | PostToolUse matcher `Write\|Edit\|MultiEdit` referenced a tool Claude Code no longer ships. | ✅ Fixed (Pass 9) | Pass 9 |
 | F-092 | 🟢 Low | `AGENTS.md`, audit F-023 | `effort` documented as restricted to `low\|medium\|high`; current docs accept `xhigh` and `max` too. | ✅ Fixed (Pass 9) | Pass 9 |
 | F-093 | 🟢 Low | browser agents (screenshot save path) | `browser_take_screenshot` filename resolution (relative → MCP `outputDir`) never verified end-to-end outside a live run; absolute-path guidance now in both browser agents. | ⏳ Pending empirical check | Pass 9 |
+| [F-094](#pass-10) | 🔴 Critical | `hooks/hooks.json` | Directory refuses hooks of every type from non-Verified orgs (`LOCAL_CODE_HOOK_COMMAND`) | ✅ Fixed (Pass 10) — hooks removed | Pass 10 |
+| [F-095](#pass-10) | 🔴 Critical | `skills/*/SKILL.md` | 19 inline shell lines (`LOCAL_CODE_INLINE_SHELL`) | ✅ Fixed (Pass 10) — rewritten as instructions | Pass 10 |
+| [F-096](#pass-10) | 🔴 Critical | stagehand engine | Browserbase key written into `?browserbaseApiKey=` by a hook (`UPDATE_ADDS_CREDENTIAL_FORWARD`) | ✅ Fixed (Pass 10) — engine removed | Pass 10 |
+| [F-097](#pass-10) | 🔴 Critical | `scripts/auth-resolve.mjs` | `QA_CRED_*` env-var passwords sent to the app under test (`MCP_FORWARDS_CREDENTIAL_ENV`) | ✅ Fixed (Pass 10) — saved storage-state logins only | Pass 10 |
+| [F-098](#pass-10) | 🟡 Medium | images + docs | Referenced images, C2PA metadata read as `curl`, `npx -y` text (`UNREAD_ASSET_REFERENCED`, `RUNTIME_FETCH_EXEC`) | ✅ Fixed (Pass 10) — plugin moved to `plugin/`, metadata stripped | Pass 10 |
+| [F-099](#pass-10) | 🟡 Medium | `scripts/*.mjs`, `install-precommit.sh` | `#!` files and a `.sh` file reported refused for non-Verified orgs elsewhere (`LOCAL_CODE_FILE_TYPE`) | ✅ Fixed (Pass 10) | Pass 10 |
+| [F-100](#pass-10) | 🟢 Low | `allowed-tools` | `Bash(...)` grants reported refused elsewhere (`LOCAL_CODE_TOOL_GRANT`); kept pending the portal's Validate | ⏳ Pending portal check | Pass 10 |
 
-**Counts:** 93 findings tracked · 54 fixed · 37 verified compliant / OK by design · 1 deferred (F-063) · 1 pending empirical check (F-093).
+**Counts:** 100 findings tracked · 60 fixed · 37 verified compliant / OK by design · 1 deferred (F-063) · 2 pending empirical check (F-093, F-100).
 
 ---
+
+## Pass 10 — 2026-12-16 — directory policy for a non-Verified organization {#pass-10}
+
+**Trigger.** v1.1.3 was refused by the directory policy on 2026-12-09: command hooks and inline shell are accepted only from Verified organizations, and two credential findings blocked it.
+
+**Research basis.** code.claude.com plugins reference, MCP, sub-agents, skills and permissions pages; claude.com pre-submission checklist and submit pages; Playwright MCP and Browserbase docs; other plugins' public directory-remediation PRs. A local test showed a plugin MCP server whose URL comes from an empty `userConfig` value reports "Failed to connect — URL is unset or invalid" to every user, which ruled out keeping Browserbase through a plugin `.mcp.json`. `claude plugin validate --profile directory` runs a subset of the directory checks locally; it does not cover the hook, inline-shell or credential rules.
+
+**Changes.** F-094 to F-100 above. The plugin moved to `plugin/` (the directory scans only the submitted folder); hooks, the pre-commit installer, stagehand and password logins were removed; logged-in testing now uses per-role browser agents whose Playwright process loads a saved `--storage-state` file; `tests/directory-policy.test.mjs` enforces the invariants. Released as 2.0.0.
 
 ## Pass 9 — 2026-10-30 — vision verification: make the evidence prove the verdict
 

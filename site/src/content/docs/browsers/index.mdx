@@ -1,6 +1,6 @@
 ---
 title: Browser engines
-description: QA My App is browser-engine agnostic — Playwright, Chrome DevTools, or Stagehand/Browserbase.
+description: QA My App is browser-engine agnostic — Playwright or Chrome DevTools.
 ---
 
 import { Aside, CardGrid, LinkCard } from '@astrojs/starlight/components';
@@ -15,12 +15,10 @@ The engine is selected with the `browser_engine` setting in `/plugin`. `/qa-my-a
 |---|---|---|---|---|
 | `playwright` *(default)* | `@playwright/mcp` | Chromium, Chrome, Edge, Firefox, WebKit | Local OS process per spawn | **Default.** Full screenshot / console / network fidelity, cross-browser, isolated local processes. |
 | `chrome-devtools` | `chrome-devtools-mcp` | Google Chrome / Chrome for Testing only | Local OS process per spawn | DevTools-grade performance traces, Lighthouse audits, deep network + source-mapped console. |
-| `stagehand` | Browserbase MCP (Stagehand) | Cloud (Browserbase) | Remote cloud session per spawn | AI-driven `act` / `observe` / `extract`; no local browser install. **Experimental** — see caveats. |
 
 <CardGrid>
   <LinkCard title="Playwright (default)" href="/qa-my-app/browsers/playwright/" description="Broadest coverage, full fidelity, zero setup." />
   <LinkCard title="Chrome DevTools" href="/qa-my-app/browsers/chrome-devtools/" description="DevTools-grade perf + Lighthouse, Chrome-only." />
-  <LinkCard title="Stagehand / Browserbase" href="/qa-my-app/browsers/stagehand/" description="Cloud browser, AI-driven actions. Experimental." />
 </CardGrid>
 
 ## Why inline per-agent, not a shared server
@@ -31,17 +29,17 @@ Plugin-shipped subagents cannot declare inline `mcpServers` — Claude Code sile
 
 The agent prompts describe *what* to do; each engine names the *how* differently.
 
-| Capability | Playwright MCP | Chrome DevTools MCP | Stagehand (Browserbase) |
-|---|---|---|---|
-| Navigate | `browser_navigate` | `navigate_page` / `new_page` | `navigate` |
-| Click | `browser_click` | `click` | `act("click …")` |
-| Type / fill | `browser_type` / `browser_fill_form` | `fill` / `fill_form` / `type_text` | `act("type …")` |
-| Inspect / snapshot | `browser_snapshot` | `take_snapshot` | `observe` / `extract` |
-| Screenshot to file | `browser_take_screenshot` | `take_screenshot` | — *(not exposed)* |
-| Evaluate JS | `browser_evaluate` | `evaluate_script` | — *(use `act`/`extract`)* |
-| Console messages | `browser_console_messages` | `list_console_messages` | — |
-| Network requests | `browser_network_requests` | `list_network_requests` | — |
+| Capability | Playwright MCP | Chrome DevTools MCP |
+|---|---|---|
+| Navigate | `browser_navigate` | `navigate_page` / `new_page` |
+| Click | `browser_click` | `click` |
+| Type / fill | `browser_type` / `browser_fill_form` | `fill` / `fill_form` / `type_text` |
+| Inspect / snapshot | `browser_snapshot` | `take_snapshot` |
+| Screenshot to file | `browser_take_screenshot` | `take_screenshot` |
+| Evaluate JS | `browser_evaluate` | `evaluate_script` |
+| Console messages | `browser_console_messages` | `list_console_messages` |
+| Network requests | `browser_network_requests` | `list_network_requests` |
 
-<Aside type="caution" title="Result-schema fidelity">
-The `result.md` schema captures embedded screenshots plus console and network sections. Playwright and Chrome DevTools expose all of those directly. Stagehand/Browserbase focuses on AI-driven action and extraction and does **not** expose screenshot/console/network tools, so those result sections are best-effort on that engine. For full-fidelity QA runs, stay on `playwright` (default) or `chrome-devtools`.
+<Aside type="note" title="Result-schema fidelity">
+The `result.md` schema captures embedded screenshots plus console and network sections. Playwright and Chrome DevTools expose all of those directly.
 </Aside>

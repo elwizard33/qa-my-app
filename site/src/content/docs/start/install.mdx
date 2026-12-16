@@ -57,5 +57,5 @@ claude --plugin-dir /path/to/qa-my-app
 The local copy takes precedence over any installed marketplace version for that session. ([docs](https://code.claude.com/docs/en/plugins#test-your-plugins-locally))
 
 <Aside type="tip" title="Browser engine">
-The plugin is browser-engine agnostic and ships **no session-level MCP server**. The project-level browser agents declare their **own** inline `mcpServers` block, so every parallel spawn gets a dedicated browser process and the main conversation never pays for the browser tool descriptions. Set `browser_engine` to `playwright` (default), `chrome-devtools`, or `stagehand`. See [Browser engines](/qa-my-app/browsers/).
+The plugin is browser-engine agnostic and ships **no session-level MCP server**. The project-level browser agents declare their **own** inline `mcpServers` block, so every parallel spawn gets a dedicated browser process and the main conversation never pays for the browser tool descriptions. Set `browser_engine` to `playwright` (default) or `chrome-devtools`. See [Browser engines](/qa-my-app/browsers/).
 </Aside>

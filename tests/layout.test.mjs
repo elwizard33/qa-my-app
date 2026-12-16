@@ -26,3 +26,17 @@ test("plugin lives in plugin/ and the marketplace points at it", () => {
   const mp = JSON.parse(readFileSync(join(ROOT, ".claude-plugin", "marketplace.json"), "utf8"));
   assert.equal(mp.plugins[0].source, "./plugin");
 });
+
+test("versions agree at 2.0.0 and CI runs the directory profile", () => {
+  const plugin = JSON.parse(readFileSync(join(ROOT, "plugin", ".claude-plugin", "plugin.json"), "utf8"));
+  const mp = JSON.parse(readFileSync(join(ROOT, ".claude-plugin", "marketplace.json"), "utf8"));
+  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+  assert.equal(plugin.version, "2.0.0");
+  assert.equal(mp.version, "2.0.0");
+  assert.equal(pkg.version, "2.0.0");
+  const ci = readFileSync(join(ROOT, ".github", "workflows", "validate.yml"), "utf8");
+  assert.match(ci, /plugin validate \.\/plugin --profile directory/);
+  const changelog = readFileSync(join(ROOT, "CHANGELOG.md"), "utf8");
+  assert.match(changelog, /## \[2\.0\.0\]/);
+  assert.match(changelog, /### Migration/);
+});

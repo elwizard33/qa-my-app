@@ -43,5 +43,5 @@ Each parallel spawn starts its **own** `npx @playwright/mcp@0.0.78` process — 
 
 ## Notes
 
-- Auth modes (`none`, `shared-credentials`, `storage-state`) are all supported. `storage-state` reads a Playwright `storageState` JSON and injects it via `browser_evaluate` before navigating.
+- Logged-in testing: the `storage-state` and `per-role` auth modes pass a saved Playwright login to the browser process with `--storage-state <file>`; `/qa-my-app:init` writes that flag into the agent's `args:` (one agent pair per role for `per-role`). The browser loads the file itself — Claude never reads it. httpOnly session cookies work. See the authentication guide. Expired sessions report BLOCKED.
 - No account, API key, or network egress to third-party services.

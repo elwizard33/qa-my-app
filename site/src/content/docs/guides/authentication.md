@@ -1,100 +1,67 @@
 ---
 title: Authenticating protected routes
-description: How QA My App logs in — the credential file, env-var references, and the four auth modes.
+description: How QA My App reaches logged-in pages — saved Playwright logins, never passwords.
 ---
 
-Most apps hide their interesting pages behind a login. QA My App reaches them through a single
-gitignored credential file, `QA-tests/.qa-catalog/auth.local.json`, which holds **no literal
-secrets** — only usernames, storageState paths, and `${ENV_VAR}` references.
-[`scripts/auth-resolve.mjs`](https://github.com/elwizard33/qa-my-app/blob/main/scripts/auth-resolve.mjs)
-interpolates those env vars at run time. It is read-only and never writes a secret anywhere.
+Most apps hide their interesting pages behind a login. QA My App never asks for or handles
+passwords. You log in to your app yourself, save the browser's storage state (cookies +
+localStorage) to a file, and the Playwright browser process loads that file when it starts.
+Claude never reads the file. Because the browser loads the session itself, httpOnly session
+cookies work.
 
-:::caution[Why the `auth_password` setting isn't the answer]
-Claude Code stores `sensitive: true` plugin config in your OS keychain and, by design,
-**never substitutes it into skill or agent content**
-([docs](https://code.claude.com/docs/en/plugins-reference#user-configuration)). A skill that wrote
-`${user_config.auth_password}` into a subagent payload would hand the test runner that literal
-string rather than your password. Sensitive values reach *hook* processes only, as
-`CLAUDE_PLUGIN_OPTION_<KEY>`.
-
-That's why every auth mode resolves through the credential file instead. Set `auth_username` if you
-like — but the password belongs in `auth.local.json` as an env-var reference.
-:::
-
-## Set it up
-
-`/qa-my-app:init` scaffolds the file and adds it to `.gitignore`. Fill in the roles you need:
-
-```jsonc
-{
-  "version": 1,
-  "defaultRole": "anonymous",
-  "roles": {
-    "anonymous": { "authMode": "none" },
-
-    // shared-credentials: one login reused across protected routes
-    "admin": {
-      "authMode": "shared-credentials",
-      "loginUrl": "/login",
-      "username": "admin@acme.test",
-      "password": "${QA_CRED_ADMIN_PASSWORD}"   // resolved from the environment
-    },
-
-    // storage-state: reuse a saved Playwright session, no login flow at all
-    "user": {
-      "authMode": "storage-state",
-      "storageStatePath": ".qa-catalog/state/user.json"
-    }
-  }
-}
-```
-
-Export the referenced variables before a run:
-
-```bash
-export QA_CRED_ADMIN_PASSWORD='…'
-```
-
-## Check what resolves
-
-Output is redacted, so it's safe to paste into an issue or CI log:
-
-```bash
-node scripts/auth-resolve.mjs --status
-```
-
-```text
-QA Credentials (per-role)
-=========================
-  source: QA-tests/.qa-catalog/auth.local.json
-  default role: anonymous
-  ✓ anonymous: none
-  ✓ admin: shared-credentials
-  ✗ manager: shared-credentials — missing QA_CRED_MANAGER_PASSWORD
-```
-
-`/qa-my-app:status` surfaces the same line. A role that fails to resolve has its tasks reported
-**BLOCKED** rather than silently failing against an empty password — so a missing env var never
-looks like a product bug.
-
-## The four modes
+## The three modes
 
 | `auth_mode` | What happens | What you configure |
 |---|---|---|
-| `none` | No login. Only public routes are exercised. | Nothing. |
-| `shared-credentials` | One login reused for every protected route. | A `shared-credentials` entry for your `default_role`, with `loginUrl`, `username`, and a `${ENV_VAR}` password. |
-| `storage-state` | A saved Playwright session (cookies + localStorage) is injected before navigating — no login flow runs. | A `storage-state` entry with `storageStatePath`, or the `auth_storage_state_path` setting. |
-| `per-role` | Each task's required role is looked up individually, so admin and viewer paths are tested as different users. | One entry per role in `roles`, plus `available_roles` so the route-discoverer can cross-reference guards. |
+| `none` | No login. Protected pages report BLOCKED. | Nothing. |
+| `storage-state` | One saved login is used for every protected route. | The `auth_storage_state_path` setting. |
+| `per-role` | Each role has its own saved login, so admin and viewer paths are tested as different users. | One entry per role in `QA-tests/.qa-catalog/auth.local.json`, plus `available_roles`. |
 
 `per-role` is the one worth graduating to: it's what lets QA My App prove a viewer *can't* reach an
 admin route, not just that an admin can.
 
-## Keeping secrets out of git
+## Save a login
 
-- `auth.local.json` and `.qa-catalog/state/` are gitignored by `init`.
-- The file itself holds only env-var **references**, so even if it leaks, no password does.
-- `auth-resolve.mjs` has a `--status` mode that redacts every value; the skills use it for reporting
-  and only call the secret-bearing mode when handing credentials to a runner.
-- Resolved passwords are never printed back to you, and never written to `result.md`.
+Follow [Playwright's authentication guide](https://playwright.dev/docs/auth): log in once per role
+and save the storage state. Put each file at `QA-tests/.qa-catalog/state/<role>.json`.
 
-For CI, set the same `QA_CRED_*` variables as encrypted secrets — no file changes needed.
+:::caution[A saved login is a live session]
+Never commit `QA-tests/.qa-catalog/state/`. `/qa-my-app:init` adds it to `.gitignore` for you.
+:::
+
+## Map roles to saved logins
+
+With `auth_mode = per-role`, `/qa-my-app:init` (Phase 0.5) scaffolds `QA-tests/.qa-catalog/auth.local.json`
+and adds it to `.gitignore`. Edit it so each protected role points at its saved file:
+
+```json
+{
+  "version": 2,
+  "defaultRole": "anonymous",
+  "roles": {
+    "anonymous": { "authMode": "none" },
+    "admin": { "authMode": "storage-state", "storageStatePath": "QA-tests/.qa-catalog/state/admin.json" }
+  }
+}
+```
+
+Paths resolve from the project root. For every `storage-state` role, `init` writes a
+`qa-page-analyzer-<role>` and `qa-test-runner-<role>` agent pair into `.claude/agents/`. Each pair's
+Playwright process starts with `--storage-state <that role's file>`, so each role gets a browser that is
+already signed in.
+
+## Check what resolves
+
+```bash
+node "<plugin folder>/scripts/auth-resolve.mjs" --status
+```
+
+`/qa-my-app:status` shows the same information. It reports whether each role's file exists; it never
+reads one.
+
+## Limits
+
+- **Playwright only.** On the `chrome-devtools` engine, protected pages report BLOCKED.
+- **Expired sessions report BLOCKED.** When a saved login no longer works, tasks for that role are
+  reported BLOCKED rather than failing as product bugs. Save a fresh state and re-run.
+- Login-page "valid credentials" cases report BLOCKED, because QA My App has no password to type.

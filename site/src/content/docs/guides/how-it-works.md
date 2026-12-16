@@ -7,7 +7,7 @@ Most "AI testing" tools re-derive *what to test* on every run — slow, non-dete
 
 1. **Discover once, test forever.** The catalog is a versioned source of truth for what every page is supposed to do — every form field, every validator, every modal, every destructive button, every role gate. It lives in your repo so reviewers can read it like documentation.
 2. **Standardised surface.** Every route has the same canonical task shapes — happy path, validation matrix, modal coverage, button coverage, edge cases. The runner parses and executes them deterministically, **filling and submitting every form and dialog for real** and asserting the observable result (success toast, new row, error banner) — only destructive actions stay gated.
-3. **Drift-aware.** Fingerprints + hooks flag the moment a UI changes so the catalog is rebuilt only where needed.
+3. **Drift-aware.** Fingerprints let `/qa-my-app:status` and `/qa-my-app:sync` flag when a UI changes, so the catalog is rebuilt only where needed.
 4. **Parallel by construction.** Because tasks are uniform, the orchestrator can fan them out across N browser agents without coordination overhead.
 5. **Diffable history.** Same input → same plan → same outputs → diff across commits.
 
@@ -36,12 +36,13 @@ QA My App persists a `QA-tests/` directory:
 
 Because tasks are uniform in shape, the orchestrator can fan them out across N runners with zero coordination overhead.
 
-## Drift detection (hooks)
+## Drift detection (no hooks)
 
-| Trigger | Action |
+v2 ships no hooks. Drift is reported on demand:
+
+| Command | Action |
 |---|---|
-| `SessionStart` (`matcher: startup`) | Emits a `hookSpecificOutput.additionalContext` JSON envelope so Claude proactively knows the catalog drifted and can suggest `/qa-my-app:sync` at session boot. |
-| `PostToolUse` after `Write\|Edit` (async) | Silent re-check after every file edit. Never blocks the tool loop. |
-| Git `pre-commit` (installed during `/qa-my-app:init`) | Re-fingerprints staged source files. **Blocks the commit** if `QA-tests/catalog.json` is stale and prints the routes that drifted. Bypass with `git commit --no-verify` (not recommended). |
+| `/qa-my-app:status` | Read-only snapshot that lists stale, removed and added source files against the catalog fingerprints. |
+| `/qa-my-app:sync` | Re-analyses only the routes whose source fingerprint changed. |
 
-Together, these guarantee the catalog never lags behind the UI. The moment a developer edits a page component, Claude knows; the moment they try to commit it, Git knows.
+To block commits when the catalog is stale, add your own Git `pre-commit` hook that runs `node "<plugin folder>/scripts/catalog-diff.mjs" --precommit` (see the README for a copy-paste snippet). Bypass with `git commit --no-verify` (not recommended).

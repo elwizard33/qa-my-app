@@ -6,6 +6,29 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-16
+
+Reworked to pass the Claude plugin directory policy for non-Verified organizations (v1.1.3 was refused on 2026-12-09). See docs/AUDIT.md Pass 10.
+
+### Removed
+- **All hooks.** The SessionStart and PostToolUse drift checks and the Browserbase key hook are gone. Drift is reported on demand by `/qa-my-app:status` and `/qa-my-app:sync`.
+- **The pre-commit installer** (`scripts/install-precommit.sh`). A copy-paste snippet is in the README.
+- **The stagehand / Browserbase engine** and the `browserbase_api_key` setting. Engines are `playwright` (default) and `chrome-devtools`.
+- **Password logins.** `shared-credentials` mode, `auth_username`, `auth_password`, `auth_credentials_file` and every `QA_CRED_<ROLE>_PASSWORD` variable.
+
+### Changed
+- **The plugin now lives in `plugin/`.** The marketplace entry points there; docs, site and tests stay at the repo root.
+- **Logged-in testing uses saved logins only.** Each protected role maps to a Playwright storage-state file you save after logging in yourself. `/qa-my-app:init` writes a `qa-page-analyzer-<role>` / `qa-test-runner-<role>` pair per role whose Playwright process loads that file with `--storage-state`. Claude never reads it, and httpOnly session cookies now work.
+- **Skills gather context through normal tool calls** instead of inline shell lines.
+- Bundled scripts no longer start with a `#!` line; they are always run with `node`.
+
+### Migration
+1. Update the plugin, then delete `.claude/agents/qa-page-analyzer.md` and `qa-test-runner.md` and re-run `/qa-my-app:init`'s agent step (or `/qa-my-app:scan`).
+2. If you used stagehand: delete any agent file containing a `browserbase` block and **rotate your Browserbase API key** — v1.1.3 may have written it into a committed file.
+3. For each protected role, log in to your app yourself and save the browser's storage state (https://playwright.dev/docs/auth) to `QA-tests/.qa-catalog/state/<role>.json`. In `auth.local.json`, replace each role's `username`/`password` with `{ "authMode": "storage-state", "storageStatePath": "QA-tests/.qa-catalog/state/<role>.json" }`. Paths now resolve from the project root, not from `QA-tests/`.
+4. Remove `QA_CRED_*` variables from your shell and CI; they are no longer read.
+5. Login-page "valid credentials" cases now report BLOCKED, as do protected pages on the chrome-devtools engine.
+
 ## [1.1.3] — 2026-11-04
 
 ### Added

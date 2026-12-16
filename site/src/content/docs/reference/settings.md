@@ -3,7 +3,7 @@ title: Settings
 description: Every userConfig knob, editable via /plugin.
 ---
 
-All runtime knobs live in `.claude-plugin/plugin.json` and are editable via `/plugin`. Sensitive values are injected as env vars only (`CLAUDE_PLUGIN_OPTION_<KEY>`) and never appear in transcripts.
+All runtime knobs live in `plugin/.claude-plugin/plugin.json` and are editable via `/plugin`. None of them is a secret: the plugin stores no passwords or API keys.
 
 | Setting | Default | Purpose |
 |---|---|---|
@@ -11,15 +11,12 @@ All runtime knobs live in `.claude-plugin/plugin.json` and are editable via `/pl
 | `parallel_agents` | `3` | Concurrent `page-analyzer` agents during init/scan/sync (1–12). |
 | `parallel_test_authors` | `4` | Concurrent `test-author` agents during init/scan/sync (1–16). |
 | `parallel_test_runners` | `3` | Concurrent `test-runner` agents during `/qa-my-app:run-all` (1–12). |
-| `browser_engine` | `playwright` | Browser-automation engine: `playwright` (default, all browsers, full fidelity), `chrome-devtools` (Chrome-only, perf + Lighthouse), `stagehand` (Browserbase cloud, AI act/observe/extract — experimental). |
-| `browser_channel` | `chromium` | For `playwright` / `chrome-devtools`: `chromium`, `chrome`, `msedge`, `firefox`, `webkit`. Ignored by `stagehand`. |
-| `browser_headless` | `true` | Set false to watch agents work. Ignored by `stagehand` (cloud is always headless). |
+| `browser_engine` | `playwright` | Browser-automation engine: `playwright` (default, all browsers, full fidelity, the only engine that supports logged-in testing) or `chrome-devtools` (Chrome-only, perf + Lighthouse; protected pages report BLOCKED). |
+| `browser_channel` | `chromium` | `chromium`, `chrome`, `msedge`, `firefox`, `webkit` (`chrome-devtools` supports Chrome only). |
+| `browser_headless` | `true` | Set false to watch agents work. |
 | `settle_ms` | `5000` | Wait after navigation before snapshot (0–60000). |
-| `auth_mode` | `none` | `none` / `shared-credentials` / `storage-state` / `per-role`. See [Authenticating protected routes](/qa-my-app/guides/authentication/). |
-| `auth_username` | _empty_ | Single shared username, used when `auth_mode = shared-credentials`. |
-| `auth_password` | _empty (sensitive)_ | OS keychain only. **Not readable by the skills** — Claude Code never substitutes `sensitive` config into skill or agent content. Put the password in `auth.local.json` as a `${ENV_VAR}` reference instead. See [Authenticating protected routes](/qa-my-app/guides/authentication/). |
-| `auth_storage_state_path` | _empty_ | Playwright storage-state JSON file. |
-| `auth_credentials_file` | _empty_ | Per-role credential map for `auth_mode = per-role` (default `QA-tests/.qa-catalog/auth.local.json`). Gitignored; passwords referenced via `${ENV_VAR}`. |
+| `auth_mode` | `none` | `none` / `storage-state` / `per-role`. See [Authenticating protected routes](/qa-my-app/guides/authentication/). |
+| `auth_storage_state_path` | _empty_ | Playwright storage-state JSON file you saved after logging in yourself; used when `auth_mode = storage-state`. Loaded by the browser process; never read by Claude. Keep it gitignored. |
 | `default_role` | `anonymous` | Assumed role when guards don't restrict. |
 | `available_roles` | _empty_ | Multi-value list of roles the app supports — cross-referenced against route guards. |
 | `task_depth` | `deep` | `deep` / `standard` / `smoke`. |

@@ -43,6 +43,9 @@ jobs:
       - name: Validate plugin manifest (strict)
         run: npx -y @anthropic-ai/claude-code plugin validate ./plugin/.claude-plugin/plugin.json --strict
 
+      - name: Plugin directory checks (local subset of the directory's rules)
+        run: npx -y @anthropic-ai/claude-code plugin validate ./plugin --profile directory
+
       - name: Verify all .mjs scripts are syntactically valid
         run: |
           for f in plugin/scripts/*.mjs plugin/scripts/lib/*.mjs; do
