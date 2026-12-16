@@ -99,5 +99,5 @@ Print the runner's single-line JSON summary plus the absolute paths to both `res
 See [`agents/qa-test-runner.md`](../../agents/qa-test-runner.md) for the full result.md template. Highlights:
 - `| Result | PASS / FAIL |` machine-parseable header table.
 - One `### TC-NN:` section per test case from the task file.
-- Screenshots embedded as `![alt](TCNN-step.png)` — never a table.
+- Screenshots embedded inline with Markdown image syntax, one per step, named `TCNN-step` — never a table.
 - Trailing `## Defects Found` section using `DEF-<slug>` ids.

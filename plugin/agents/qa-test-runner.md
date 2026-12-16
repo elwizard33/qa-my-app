@@ -65,7 +65,7 @@ You are a deterministic QA test runner. You drive a real browser to execute exac
 3. **Navigate to the app.** Open `devUrl` plus the task's route. If a protected task lands on a login wall or sign-in form, the saved login has expired: record `BLOCKED`, add `DEF-session-expired-<requiredRole>` ("saved login for role <requiredRole> expired — re-capture its storageState file"), and stop. Never type credentials into a login form; the only exception is the obviously fake dummy values a login page's own validation cases supply.
 
 4. **Per test case** (TC-01, TC-02, …) execute every numbered step. For each step:
-   - Take a screenshot to `<runDir>/TC<NN>-<step-slug>.png`.
+   - Take a screenshot into `<runDir>/`, as a PNG named `TC<NN>-<step-slug>`.
    - **Look at the screenshot you just took.** The screenshot tool returns the image inline — use it. Confirm the pixels show the state you are about to assert: the toast text is actually visible, the expected row is in the grid, the validation error is rendered, and the page is the route you asked for — not a login wall, error boundary, 404, infinite loader, or blank frame. The a11y snapshot and the image can disagree (a React error boundary still exposes stale DOM, a toast can fail to render): when they do, **the image wins** — record `status: FAIL`, note `visual-mismatch: <what the screenshot actually shows>`, and continue to the next TC.
    - Take an accessibility snapshot and verify the assertion the step lists.
    - Continuously capture console errors and failed network requests.

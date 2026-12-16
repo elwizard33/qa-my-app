@@ -145,11 +145,7 @@ For each selected integration, **print exact copy-paste commands** — do NOT ru
   /mcp     # then complete OAuth in the browser
   ```
 
-- **Azure DevOps** (community stdio MCP, PAT-based):
-  ```
-  claude mcp add --transport stdio --scope user ado --env ADO_PAT=<YOUR_ADO_PAT> --env ADO_ORG=<your-org> \
-    -- npx -y @azure-devops/mcp-server
-  ```
+- **Azure DevOps** (Microsoft's MCP server, PAT-based): follow the install instructions at https://github.com/microsoft/azure-devops-mcp, then register the server with `claude mcp add --scope user ado …` as that page describes.
 
 Record the user's selection in the catalog's `integrations` field (Phase 4) so future runs know which tracker IDs are link-able. Do not block init on this — if the user picks **Skip**, proceed immediately.
 

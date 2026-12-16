@@ -273,7 +273,7 @@ function detect() {
       routeGlobs: ["**/*.html"],
       componentGlobs: [],
       devUrl: "http://localhost:8080",
-      runDev: "npx http-server -p 8080",
+      runDev: "any static file server on port 8080",
     };
   }
 

@@ -124,3 +124,43 @@ describe("directory policy: dispatch prerequisites", () => {
     assert.deepEqual(bad, []);
   });
 });
+
+describe("directory policy: assets and downloads", () => {
+  const KEEP = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "pHYs"]);
+
+  test("every PNG carries only image chunks", () => {
+    const bad = [];
+    for (const f of FILES.filter((x) => x.endsWith(".png"))) {
+      const buf = readFileSync(f);
+      for (let i = 8; i < buf.length; ) {
+        const n = buf.readUInt32BE(i);
+        const t = buf.toString("ascii", i + 4, i + 8);
+        if (!KEEP.has(t)) bad.push(`${rel(f)}:${t}`);
+        i += 12 + n;
+      }
+    }
+    assert.deepEqual(bad, []);
+  });
+
+  test("no image or font path in backticks", () => {
+    const rx = /`[^`\n]*\.(png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf)\b[^`\n]*`/i;
+    assert.deepEqual(TEXT_FILES.filter((f) => f.endsWith(".md") && rx.test(text(f))).map(rel), []);
+  });
+
+  test("npx appears only as a pinned browser MCP command", () => {
+    const hits = [];
+    for (const f of TEXT_FILES) {
+      text(f).split("\n").forEach((line, i) => {
+        if (/\bnpx\b/.test(line) && !/^\s*command: npx\s*$/.test(line)) hits.push(`${rel(f)}:${i + 1}`);
+        if (/@latest|\bcurl\b|\|\s*(ba|z)?sh\b/.test(line)) hits.push(`${rel(f)}:${i + 1}`);
+      });
+    }
+    assert.deepEqual(hits, []);
+  });
+
+  test("README exists with at least 40 words outside code blocks", () => {
+    const readme = text(join(PLUGIN, "README.md")).replace(/```[\s\S]*?```/g, "");
+    assert.ok(readme.split(/\s+/).filter(Boolean).length >= 40);
+    assert.equal(/!\[/.test(readme), false, "no images in the plugin README");
+  });
+});
