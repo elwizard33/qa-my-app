@@ -65,7 +65,7 @@ When the route's `rolesAllowed` is non-empty, generate one happy-path task per r
 
 ## Test data
 Provide a concrete value for **every** field the happy path fills — no placeholders the runner has to invent:
-- <validValue per field, e.g. `name = "QA Test Co"`, `email = "qa+{runId}@example.test"`, `phone = "555-0100"`>
+- <validValue per field, e.g. `name = "{runTag} Test Co"`, `email = "qa+{runTagLower}@example.test"`, `phone = "555-0100"`>
 - <invalid values for edge cases, e.g. `tooLongName = 101 × "a"`, `badEmail = "not-an-email"`, `emptyRequired = ""`>
 
 ## Steps
@@ -134,6 +134,7 @@ All TCs above pass AND no unexpected console/network errors<!-- , AND every acce
 - Never write "verify the page works" — always say what to observe.
 - If the page has authentication, set `Requires auth: yes` and the `Required role`. Do not write a sign-in step or any credentials: the runner's browser starts already signed in for that role from a saved login. Never write a literal username or password into a task file.
 - **Login and sign-up pages themselves:** author every validation and negative case (empty fields, malformed email, too-short input) with obviously fake dummy values such as `not-an-email` and `x`. Author the valid-credential success case as a TC whose only step is `Mark BLOCKED — requires a real password, which QA My App v2 does not handle`, so the runner reports it BLOCKED instead of guessing.
+- **Name what you create with the run tag.** Every record a task creates carries `{runTag}` in a human-visible identifying field (or `{runTagLower}` where the field must be lower-case, such as an email). The runner replaces both placeholders at run time, so each run's records are unique and findable. A field that cannot hold the tag (numeric, too short, strict pattern) keeps a fixed valid value. Assert on the tagged value, never on a generic one.
 - Keep it deterministic. Avoid words like "should", "ideally". Use "is", "must".
 
 ## Memory

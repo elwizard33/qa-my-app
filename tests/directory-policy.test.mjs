@@ -221,3 +221,33 @@ describe("journeys: agent wiring", () => {
     assert.match(a, /"rowLink"/);
   });
 });
+
+describe("journeys: runner and task data", () => {
+  const runner = () => text(join(PLUGIN, "agents", "qa-test-runner.md"));
+
+  test("the runner has a journey mode with dependency, cleanup and tag rules", () => {
+    const r = runner();
+    assert.match(r, /^maxTurns: 120$/m);
+    assert.match(r, /^effort: medium$/m);
+    assert.match(r, /## Journey mode/);
+    assert.match(r, /depends on TC-/);
+    assert.match(r, /Cleanup always runs/);
+    assert.match(r, /previousRunTags/);
+    assert.match(r, /\| Kind \| journey \|/);
+    assert.match(r, /## Carried values/);
+    assert.match(r, /## Leftover data/);
+  });
+
+  test("the runner substitutes run tags and never deletes untagged records in cleanup", () => {
+    const r = runner();
+    assert.match(r, /\{runTag\}/);
+    assert.match(r, /\{runTagLower\}/);
+    assert.match(r, /never delete a record whose visible name does not contain/i);
+  });
+
+  test("the task template names created records with the run tag", () => {
+    const a = text(join(PLUGIN, "agents", "test-author.md"));
+    assert.match(a, /\{runTag\}/);
+    assert.equal(a.includes("{runId}"), false);
+  });
+});
