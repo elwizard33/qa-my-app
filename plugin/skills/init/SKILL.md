@@ -2,7 +2,7 @@
 description: Bootstrap a fresh QA-tests/ folder in this project. Auto-detects the framework, discovers every route, loads each page in a real browser, inventories every form/button/modal/role guard, and writes deep test tasks. Use on a new project or to re-baseline the catalog. Optional argument is the dev server URL (defaults to the configured value, then to the framework-detected default).
 argument-hint: [dev-server-url]
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/fingerprint.mjs" *), Bash(git rev-parse *), Bash(mkdir -p *), Bash(claude mcp list *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/fingerprint.mjs" *), Bash(git rev-parse *), Bash(mkdir -p *), Bash(claude mcp list *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:journey-author)
 ---
 
 # /qa-my-app:init — Bootstrap QA-tests/
@@ -29,13 +29,14 @@ Before Phase 0, collect these three facts and keep them for the rest of this ski
 | Available roles | `${user_config.available_roles}` |
 | Task depth | `${user_config.task_depth}` |
 | Max tasks per route | `${user_config.max_tasks_per_route}` |
+| Max user journeys | `${user_config.max_journeys}` |
 | Excluded globs | `${user_config.exclude_globs}` |
 
 If any value is empty, fall back to a sensible default.
 
 ## Instructions
 
-When spawning subagents, use the **plugin-namespaced names** for the non-browser agents (`qa-my-app:route-discoverer`, `qa-my-app:test-author`) and the **project-level names** for the browser agents (`qa-page-analyzer`, or `qa-page-analyzer-<slug>` per role — installed in Phases 0 and 0.5 below). All are pre-approved in `allowed-tools` above.
+When spawning subagents, use the **plugin-namespaced names** for the non-browser agents (`qa-my-app:route-discoverer`, `qa-my-app:test-author`, `qa-my-app:journey-author`) and the **project-level names** for the browser agents (`qa-page-analyzer`, or `qa-page-analyzer-<slug>` per role — installed in Phases 0 and 0.5 below). All are pre-approved in `allowed-tools` above.
 
 If `Existing QA-tests folder` is `EXISTS`, **stop** and tell the user to run `/qa-my-app:sync` instead, or delete `QA-tests/` first.
 
@@ -252,6 +253,31 @@ For each Page Analysis, spawn a **`test-author`** subagent. Run up to `${user_co
 
 It writes `QA-tests/tasks/T<NN>-<slug>.md` files using the enforced deep-workflow template.
 
+### Phase 4.5 — Author user journeys
+
+Page tasks check each page alone. Journeys check what a person does across pages. This phase needs the catalog and the per-route analysis files, so first write `QA-tests/catalog.json` and `QA-tests/routes/<slug>.md` as Phase 5 describes (the remaining Phase 5 outputs can follow), then:
+
+Skip this phase when `${user_config.max_journeys}` is `0`.
+
+1. **Propose.** Spawn **`qa-my-app:journey-author`** (single instance — it needs the whole picture) with:
+   ```json
+   {
+     "mode": "propose",
+     "catalog": "QA-tests/catalog.json",
+     "analyses": ["<every QA-tests/routes/*.md file>"],
+     "settings": {
+       "maxJourneys": ${user_config.max_journeys},
+       "defaultRole": "${user_config.default_role}",
+       "availableRoles": [split user_config.available_roles by ","]
+     },
+     "existingJourneys": [<id + title of each journey already in the catalog, or empty>]
+   }
+   ```
+2. **Show the proposals** as a numbered list: title, role, routes in order, and the stage names. If it returns none, say "No multi-page journeys found" and skip the rest of this phase.
+3. **Ask once** with `AskUserQuestion`: "Write these user journeys?" — options **Write all <N>**, **Let me change the list**, **Skip journeys**. If the user chooses to change the list, ask them in plain text which to drop and what to add, then spawn `propose` once more with their additions as `userJourneys` and their kept journeys in mind, and show the final list. Do not ask a second time.
+4. **Write.** Spawn `qa-my-app:journey-author` with `"mode": "write"`, the same `catalog` and `analyses`, and `"journeys"` set to the confirmed proposals. It writes `QA-tests/journeys/J<NN>-<slug>.md` and returns the catalog entries.
+5. **Record.** Store the returned entries as the top-level `journeys` array of `QA-tests/catalog.json`, and add a **Journeys** table to `QA-tests/catalog.md` with the columns: Id • Title • Role • Routes • Creates data. Entries with a `skipped` reason are not stored in the catalog — tell the user each one with its reason.
+
 ### Phase 5 — Write catalog
 After all tasks are authored, write:
 
@@ -302,11 +328,22 @@ After all tasks are authored, write:
          "httpMethods": ["GET"],
          "tasks": ["T01-customers-list", "T02-customers-create"]
        }
+     ],
+     "journeys": [
+       {
+         "id": "J01-customer-lifecycle",
+         "title": "Create, find, edit and remove a customer",
+         "file": "QA-tests/journeys/J01-customer-lifecycle.md",
+         "role": "admin",
+         "routes": ["/customers", "/customers/:id"],
+         "sourceFiles": ["app/customers/page.tsx", "app/customers/[id]/page.tsx"],
+         "createsData": true
+       }
      ]
    }
    ```
-   The `stack` block is sourced verbatim from `detect-framework.mjs` output. The `integrations` block records the Phase 0 selection so the test-runner can later file defects against the chosen tracker via its MCP. The `auth` block holds **no secrets** — `rolesUsed` is the distinct set of `rolesAllowed` across all routes (plus `defaultRole`), and `rolesConfigured` is the `rolesResolved` list from `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json`. It lets `/qa-my-app:status` report which roles still need a saved login.
-2. `QA-tests/catalog.md` — human-readable table grouped by route, with columns: Path • Auth • Roles • Tasks.
+   The `stack` block is sourced verbatim from `detect-framework.mjs` output. The `integrations` block records the Phase 0 selection so the test-runner can later file defects against the chosen tracker via its MCP. The `auth` block holds **no secrets** — `rolesUsed` is the distinct set of `rolesAllowed` across all routes (plus `defaultRole`), and `rolesConfigured` is the `rolesResolved` list from `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json`. It lets `/qa-my-app:status` report which roles still need a saved login. The `journeys` array is optional — it holds exactly what `journey-author` returned in Phase 4.5, and is absent or empty when journeys are disabled or none were found.
+2. `QA-tests/catalog.md` — human-readable table grouped by route, with columns: Path • Auth • Roles • Tasks. Followed by the Journeys table from Phase 4.5.
 3. `QA-tests/routes/<slug>.md` — one file per route containing the raw Page Analysis (element inventory).
 4. `QA-tests/.qa-catalog/fingerprints.json` — `{ "<sourceFile>": "<sha256>" }` for every analyzed source file. Compute SHAs with: `node "${CLAUDE_PLUGIN_ROOT}/scripts/fingerprint.mjs" <files...>`.
 
@@ -319,6 +356,7 @@ Print a **✓ checklist receipt** so the user can see exactly what was created, 
   ✓ Framework detected: <framework> @ <dev URL>
   ✓ <N> routes discovered (<M> protected, <K> role-restricted)
   ✓ <T> tasks authored (depth: <task_depth>, max <max_tasks_per_route>/route)
+  ✓ <J> user journeys authored (max <max_journeys>)
   ✓ Saved logins: <X/Y roles ready | "single saved login" | "none">
   ✓ Catalog written: QA-tests/catalog.md + catalog.json (v3)
   ✓ <N> source fingerprints recorded

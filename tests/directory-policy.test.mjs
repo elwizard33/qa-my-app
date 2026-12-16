@@ -270,3 +270,31 @@ describe("journeys: runner and task data", () => {
     assert.match(j, /Leftover data.*then.*Acceptance criteria/s);
   });
 });
+
+describe("journeys: authoring skills", () => {
+  const skill = (s) => text(join(PLUGIN, "skills", s, "SKILL.md"));
+  const tools = (s) => skill(s).split("\n").find((l) => l.startsWith("allowed-tools:")) ?? "";
+
+  test("init, scan and sync can spawn journey-author and honour max_journeys", () => {
+    for (const s of ["init", "scan", "sync"]) {
+      assert.match(tools(s), /Agent\(qa-my-app:journey-author\)/, s);
+      assert.match(skill(s), /user_config\.max_journeys/, s);
+    }
+  });
+
+  test("init proposes, asks once, writes and records journeys", () => {
+    const i = skill("init");
+    assert.match(i, /### Phase 4\.5 — Author user journeys/);
+    assert.match(i, /"mode": "propose"/);
+    assert.match(i, /"mode": "write"/);
+    assert.match(i, /Write these user journeys\?/);
+    assert.match(i, /"journeys": \[/);
+  });
+
+  test("sync rewrites journeys on rescanned routes and removes journeys whose route is gone", () => {
+    const s = skill("sync");
+    assert.match(s, /"rewrite"/);
+    assert.match(s, /journey\(s\) rewritten/);
+    assert.match(s, /journey\(s\) removed/);
+  });
+});

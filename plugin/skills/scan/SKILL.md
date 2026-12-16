@@ -1,7 +1,7 @@
 ---
 description: Force a full re-scan of every route and rewrite every task, regardless of fingerprints. Use when the catalog drifted too far or when you change the test-author template or task depth. Destructive — overwrites QA-tests/tasks/ after backing them up.
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(mkdir -p *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author)
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(mkdir -p *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:journey-author)
 ---
 
 # /qa-my-app:scan — Full rescan
@@ -11,7 +11,7 @@ allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/s
 2. **Existing catalog** — Glob `QA-tests/catalog.json`. A match means `YES`, otherwise `NO`.
 
 ## Runtime settings
-Identical to `/qa-my-app:init`. Honors `${user_config.parallel_agents}`, `${user_config.parallel_test_authors}`, `${user_config.browser_channel}`, `${user_config.browser_headless}`, `${user_config.settle_ms}`, `${user_config.auth_mode}`, `${user_config.task_depth}`, and `${user_config.max_tasks_per_route}`.
+Identical to `/qa-my-app:init`. Honors `${user_config.parallel_agents}`, `${user_config.parallel_test_authors}`, `${user_config.browser_channel}`, `${user_config.browser_headless}`, `${user_config.settle_ms}`, `${user_config.auth_mode}`, `${user_config.task_depth}`, `${user_config.max_tasks_per_route}`, and `${user_config.max_journeys}`.
 
 ## Instructions
 
@@ -66,9 +66,10 @@ When spawning route-discoverer and test-author, use the **plugin-namespaced name
 
 This skill behaves like `/qa-my-app:init` except:
 
-1. It **does not** stop if `QA-tests/` already exists. Instead, back up the current `QA-tests/tasks/` folder to `QA-tests/.qa-catalog/backup-<timestamp>/` before overwriting.
+1. It **does not** stop if `QA-tests/` already exists. Instead, back up the current `QA-tests/tasks/` folder to `QA-tests/.qa-catalog/backup-<timestamp>/` before overwriting. Back up `QA-tests/journeys/` to the same backup folder too.
 2. Re-run every route through the browser agent the dispatch block picks and `test-author`, ignoring fingerprints.
 3. Preserve `QA-tests/.qa-catalog/backup-*/` so the user can diff manually if a regeneration produced worse tasks.
+4. After tasks are rewritten, run `/qa-my-app:init` Phase 4.5 in full (propose, ask once, write, record), passing an empty `existingJourneys` — every journey is rewritten from the fresh analyses. Entries with a `skipped` reason are not stored in the catalog — tell the user each one with its reason.
 
 Use `$ARGUMENTS` as the dev URL override if provided; otherwise resolve as `/qa-my-app:init` does.
 
