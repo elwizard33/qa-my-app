@@ -2,7 +2,7 @@
 description: Bootstrap a fresh QA-tests/ folder in this project. Auto-detects the framework, discovers every route, loads each page in a real browser, inventories every form/button/modal/role guard, and writes deep test tasks. Use on a new project or to re-baseline the catalog. Optional argument is the dev server URL (defaults to the configured value, then to the framework-detected default).
 argument-hint: [dev-server-url]
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(git status *), Bash(git rev-parse *), Bash(mkdir -p *), Bash(claude mcp list *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(git status *), Bash(git rev-parse *), Bash(mkdir -p *), Bash(claude mcp list *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:journey-author)
 ---
 
 # /qa-my-app:init — Bootstrap QA-tests/
@@ -106,14 +106,14 @@ Run this phase only when `${user_config.auth_mode}` is `per-role`. QA My App nev
    QA-tests/.qa-catalog/auth.local.json
    QA-tests/.qa-catalog/state/
    ```
-4. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` and keep the result.
+4. Read `${CLAUDE_PLUGIN_ROOT}/skills/init/login-map.md` and follow it; keep its JSON result.
 5. **Write one browser-agent pair per saved-login role.** Only when `${user_config.browser_engine}` is `playwright` (or empty). For every role whose `authMode` is `storage-state`:
    - If `.claude/agents/qa-page-analyzer-<slug>.md` does not exist (`<slug>` is the role's `slug` from step 4), take the `## qa-page-analyzer` template from `${CLAUDE_PLUGIN_ROOT}/skills/init/browser-agents.md` (the content inside its code block) and write it there with exactly three changes: the `name:` line becomes `name: qa-page-analyzer-<slug>`; append ` Signed in as role <role> from a saved login.` to the end of the `description:` value; the `args:` line becomes `      args: ["-y", "@playwright/mcp@0.0.78", "--isolated", "--storage-state", "<storageStatePath>"]` with the role's `storageStatePath` exactly as written in the map.
    - Do the same for the `## qa-test-runner` template → `.claude/agents/qa-test-runner-<slug>.md`.
    - Leave existing files unchanged. Skip a role whose `reason` says its name gives the same agent name as another role.
    If the engine is `chrome-devtools`, write no per-role agents and tell the user once: "Logged-in testing needs the Playwright engine; protected pages will be reported BLOCKED on chrome-devtools."
-6. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs"` and show its output. For each `✗` role, tell the user to log in to the app as that role and save the browser's storage state to the listed path, following Playwright's authentication guide: https://playwright.dev/docs/auth. Never ask for a password. If the user pastes one, say it is not used and is not stored.
-   If any role is `✗`, ask one `AskUserQuestion` and wait for the answer before Phase 1: "Capture the missing saved logins now (I'll wait), or continue — protected pages for those roles will be analyzed anonymously and their tasks reported BLOCKED?" If the user chooses to capture, wait until they confirm they are done, then re-run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs"` and show its output again.
+6. Show the human-readable listing from `login-map.md` (its second output). For each `✗` role, tell the user to log in to the app as that role and save the browser's storage state to the listed path, following Playwright's authentication guide: https://playwright.dev/docs/auth. Never ask for a password. If the user pastes one, say it is not used and is not stored.
+   If any role is `✗`, ask one `AskUserQuestion` and wait for the answer before Phase 1: "Capture the missing saved logins now (I'll wait), or continue — protected pages for those roles will be analyzed anonymously and their tasks reported BLOCKED?" If the user chooses to capture, wait until they confirm they are done, then follow `login-map.md` again and show its listing again.
 
 ---
 
@@ -174,11 +174,11 @@ It returns a rich JSON array (path, sourceFile, requiresAuth, rolesAllowed, guar
 ### Phase 3 — Analyze pages (parallel, isolated browser processes)
 Run **`qa-page-analyzer`** subagents in concurrent batches of `${user_config.parallel_agents}`. Each spawn starts its own Playwright process — no shared state, no coordination needed.
 
-**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from `auth-resolve.mjs`; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
 1. **Role.** For a task or journey: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
 2. **Anonymous role** → `<base>`, `loginState` `"none"`.
 3. **`${user_config.browser_engine}` is `chrome-devtools`** (role not anonymous) → **Fallback** with note `logged-in testing needs browser_engine: playwright` and `DEF-needs-playwright-<slug>`.
-4. **`${user_config.auth_mode}` is `per-role`.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run and look the role up in its `roles`. No entry, or `authMode` `none` → `<base>`, `loginState` `"none"`. A `storage-state` entry:
+4. **`${user_config.auth_mode}` is `per-role`.** Read `${CLAUDE_PLUGIN_ROOT}/skills/init/login-map.md` and follow it once for this skill run; keep its JSON and look the role up in its `roles`. No entry, or `authMode` `none` → `<base>`, `loginState` `"none"`. A `storage-state` entry:
    - `resolved: false` → **Fallback** with the entry's `reason` as the note and `DEF-no-login-state-<slug>`. Never spawn a per-role agent whose login file is missing or whose name collides.
    - `.claude/agents/<base>-<slug>.md` is missing, or its frontmatter `args:` line has no quoted `"--storage-state"` entry (Grep the agent file for `args:.*"--storage-state"` — a mention in the body prose does not count; never open the storage-state file) → **Fallback** with note `no browser agent for role <role> — run /qa-my-app:sync` and `DEF-missing-role-agent-<slug>`.
    - Otherwise → `<base>-<slug>`, `loginState` `"storage-state"`.
@@ -187,7 +187,7 @@ Run **`qa-page-analyzer`** subagents in concurrent batches of `${user_config.par
 
 **Fallback.** Tell the user each distinct note once.
 - Route analysis: spawn `<base>` with `loginState` `"none"` and `settings.authNote` set to the note.
-- Task or journey: do not spawn a runner — it is BLOCKED. Write its `<runDir>/result.md` yourself (create the folder if needed), then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runDir>"`; it must return `valid: true`. Record the task like any verified task, with no runner spawn, no retry and no vision check (it has no screenshots):
+- Task or journey: do not spawn a runner — it is BLOCKED. Write its `<runDir>/result.md` yourself (create the folder if needed), then check it by following `${CLAUDE_PLUGIN_ROOT}/skills/run/result-check.md`; it must return `valid: true`. Record the task like any verified task, with no runner spawn, no retry and no vision check (it has no screenshots):
   ```markdown
   # <taskId>: not run — Result
 
@@ -342,7 +342,7 @@ After all tasks are authored, finalize (and overwrite) the catalog files. `catal
      ]
    }
    ```
-   The `stack` block is sourced verbatim from the `detect-stack.md` descriptor. The `integrations` block records the Phase 0 selection so the test-runner can later file defects against the chosen tracker via its MCP. The `auth` block holds **no secrets** — `rolesUsed` is the distinct set of `rolesAllowed` across all routes (plus `defaultRole`), and `rolesConfigured` is the `rolesResolved` list from `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json`. It lets `/qa-my-app:status` report which roles still need a saved login. The `journeys` array is optional — it holds exactly what `journey-author` returned in Phase 4.5, is `[]` when the phase ran but no journey was written, and is absent only when the phase was skipped because `max_journeys` is `0`.
+   The `stack` block is sourced verbatim from the `detect-stack.md` descriptor. The `integrations` block records the Phase 0 selection so the test-runner can later file defects against the chosen tracker via its MCP. The `auth` block holds **no secrets** — `rolesUsed` is the distinct set of `rolesAllowed` across all routes (plus `defaultRole`), and `rolesConfigured` is the `rolesResolved` list from the login map JSON. It lets `/qa-my-app:status` report which roles still need a saved login. The `journeys` array is optional — it holds exactly what `journey-author` returned in Phase 4.5, is `[]` when the phase ran but no journey was written, and is absent only when the phase was skipped because `max_journeys` is `0`.
 2. `QA-tests/catalog.md` — human-readable table grouped by route, with columns: Path • Auth • Roles • Tasks. Followed by the Journeys table from Phase 4.5.
 3. `QA-tests/routes/<slug>.md` — one file per route containing the raw Page Analysis (element inventory).
 4. `QA-tests/.qa-catalog/baseline.json` — Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` and follow its "Record the baseline" section, passing every analyzed source file (each route's `sourceFile` plus the layout and shared files the analyses list). Its result line goes into the Phase 6 receipt.

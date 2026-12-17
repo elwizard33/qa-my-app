@@ -144,19 +144,6 @@ describe("directory policy: one dispatch block", () => {
   });
 });
 
-describe("directory policy: dispatch prerequisites", () => {
-  test("every skill with the role-dispatch block can run auth-resolve.mjs", () => {
-    const bad = [];
-    for (const f of TEXT_FILES.filter((x) => /skills\/[^/]+\/SKILL\.md$/.test(x.split("\\").join("/")))) {
-      const t = text(f);
-      if (!t.includes("Pick the browser agent for each spawn")) continue;
-      const line = t.split("\n").find((l) => l.startsWith("allowed-tools:")) ?? "";
-      if (!line.includes("scripts/auth-resolve.mjs")) bad.push(rel(f));
-    }
-    assert.deepEqual(bad, []);
-  });
-});
-
 describe("directory policy: assets and downloads", () => {
   const KEEP = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "pHYs"]);
 
@@ -500,6 +487,22 @@ describe("directory policy: stack detection and drift are procedures", () => {
   });
   test("no skill or agent runs the retired scripts or mentions fingerprints", () => {
     const hits = md().filter((f) => /detect-framework\.mjs|catalog-diff\.mjs|fingerprint\.mjs|fingerprints\.json|"fingerprint"|sha256/i.test(text(f)));
+    assert.deepEqual(hits.map(rel), []);
+  });
+});
+
+describe("directory policy: login map and result check are procedures", () => {
+  test("procedure files exist with the required sections", () => {
+    for (const p of ["skills/init/login-map.md", "skills/run/result-check.md"]) {
+      const body = text(join(PLUGIN, p));
+      for (const h of ["## Inputs", "## Steps", "## Output"]) assert.ok(body.includes(h), `${p} lacks ${h}`);
+    }
+    assert.match(text(join(PLUGIN, "skills/run/result-check.md")), /"issues"/);
+    assert.match(text(join(PLUGIN, "skills/run/result-check.md")), /"warnings"/);
+    assert.match(text(join(PLUGIN, "skills/init/login-map.md")), /never (read|open)/i);
+  });
+  test("no skill or agent runs auth-resolve or verify-result", () => {
+    const hits = TEXT_FILES.filter((f) => f.endsWith(".md") && /auth-resolve\.mjs|verify-result\.mjs|auth-map\.mjs/.test(text(f)));
     assert.deepEqual(hits.map(rel), []);
   });
 });

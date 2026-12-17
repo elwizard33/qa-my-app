@@ -2,7 +2,7 @@
 description: Run end-to-end tests for some or all pages and user journeys in this app. Asks the user which routes/tasks to cover (or accepts a filter argument), builds a persistent task-queue index for the run, dispatches batches of test-runner subagents in parallel, verifies each returned result.md against the schema and its screenshots against their claims (vision spot-check), retries verification failures once, then writes a final cross-task report. Use after a sprint, after a dependency bump, or before a release.
 argument-hint: [task-filter]
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(git diff *), Bash(git status *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
+allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(git diff *), Bash(git status *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
 ---
 
 # /qa-my-app:run-all — Full-platform parallel test run
@@ -64,11 +64,11 @@ Build the **work list** `tasks = [{ taskId, taskFile, route, kind, seq, status: 
 
 If the work list is empty, stop and tell the user nothing matched. If it has more than 999 items, stop and ask the user to narrow the filter (run tags support at most 999 items per run).
 
-**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from `auth-resolve.mjs`; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
 1. **Role.** For a task or journey: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
 2. **Anonymous role** → `<base>`, `loginState` `"none"`.
 3. **`${user_config.browser_engine}` is `chrome-devtools`** (role not anonymous) → **Fallback** with note `logged-in testing needs browser_engine: playwright` and `DEF-needs-playwright-<slug>`.
-4. **`${user_config.auth_mode}` is `per-role`.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` once for this skill run and look the role up in its `roles`. No entry, or `authMode` `none` → `<base>`, `loginState` `"none"`. A `storage-state` entry:
+4. **`${user_config.auth_mode}` is `per-role`.** Read `${CLAUDE_PLUGIN_ROOT}/skills/init/login-map.md` and follow it once for this skill run; keep its JSON and look the role up in its `roles`. No entry, or `authMode` `none` → `<base>`, `loginState` `"none"`. A `storage-state` entry:
    - `resolved: false` → **Fallback** with the entry's `reason` as the note and `DEF-no-login-state-<slug>`. Never spawn a per-role agent whose login file is missing or whose name collides.
    - `.claude/agents/<base>-<slug>.md` is missing, or its frontmatter `args:` line has no quoted `"--storage-state"` entry (Grep the agent file for `args:.*"--storage-state"` — a mention in the body prose does not count; never open the storage-state file) → **Fallback** with note `no browser agent for role <role> — run /qa-my-app:sync` and `DEF-missing-role-agent-<slug>`.
    - Otherwise → `<base>-<slug>`, `loginState` `"storage-state"`.
@@ -77,7 +77,7 @@ If the work list is empty, stop and tell the user nothing matched. If it has mor
 
 **Fallback.** Tell the user each distinct note once.
 - Route analysis: spawn `<base>` with `loginState` `"none"` and `settings.authNote` set to the note.
-- Task or journey: do not spawn a runner — it is BLOCKED. Write its `<runDir>/result.md` yourself (create the folder if needed), then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runDir>"`; it must return `valid: true`. Record the task like any verified task, with no runner spawn, no retry and no vision check (it has no screenshots):
+- Task or journey: do not spawn a runner — it is BLOCKED. Write its `<runDir>/result.md` yourself (create the folder if needed), then check it by following `${CLAUDE_PLUGIN_ROOT}/skills/run/result-check.md`; it must return `valid: true`. Record the task like any verified task, with no runner spawn, no retry and no vision check (it has no screenshots):
   ```markdown
   # <taskId>: not run — Result
 
@@ -106,7 +106,7 @@ If the work list is empty, stop and tell the user nothing matched. If it has mor
   - <DEF id>: <note>
   ```
 Never read a storage-state file, never print one, and never put a username or password in a payload.
-Run the dispatch block once here, before Phase 1, and keep the chosen agent and `loginState` per task — or, for a task the block BLOCKED, its note and DEF id. Write those tasks' `result.md` (the block's **Fallback**) once Phase 1 step 3 has created their folders, then put them into the queue as `status: "complete"` with the `parsed` fields from `verify-result.mjs` copied exactly as Phase 2 step 7 does for a verified task (`verdict: "BLOCKED"`, `attempt: 0`). They are never dispatched or retried.
+Run the dispatch block once here, before Phase 1, and keep the chosen agent and `loginState` per task — or, for a task the block BLOCKED, its note and DEF id. Write those tasks' `result.md` (the block's **Fallback**) once Phase 1 step 3 has created their folders, then put them into the queue as `status: "complete"` with the `parsed` fields from the result check copied exactly as Phase 2 step 7 does for a verified task (`verdict: "BLOCKED"`, `attempt: 0`). They are never dispatched or retried.
 
 ### Phase 1 — Prepare run directory + task-queue index
 
@@ -155,7 +155,7 @@ Run the dispatch block once here, before Phase 1, and keep the chosen agent and 
          "consoleErrors": null,
          "networkFailures": null,
          "defects": [],
-         "verificationIssues": []    // filled if verify-result.mjs rejected the runner's output
+         "verificationIssues": []    // filled if the result check rejected the runner's output
        }
      ]
    }
@@ -210,11 +210,9 @@ Repeat:
 
 4. **Wait for the batch to report back.** Each runner returns one JSON line with `{ taskId, claimedResult, screenshotsClaimed }` and has written `result.md` + screenshots into `<runDir>/<taskId>/`.
 
-5. **Verify mechanically.** For each returned task, run:
-   ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" "<runRoot>/<taskId>"
-   ```
-   The script returns a single-line JSON `{ taskId, valid, issues, warnings, parsed }` (exit 0/1) and is the authority on schema validity (header fields, `PASS|FAIL|BLOCKED` verdicts, screenshot resolution, defect ids). Trust its `valid` flag and `issues` — do not re-validate `result.md` yourself. Keep `warnings` (e.g. `PASS with console errors`, identical/blank captures) — it sets the vision depth in the next step.
+5. **Verify mechanically.** For each returned task:
+   Read `${CLAUDE_PLUGIN_ROOT}/skills/run/result-check.md` and follow it for `<runRoot>/<taskId>`.
+   It returns a single-line JSON `{ taskId, valid, issues, warnings, parsed }` and is the authority on schema validity (header fields, `PASS|FAIL|BLOCKED` verdicts, screenshot resolution, defect ids). Trust its `valid` flag and `issues` — do not re-validate `result.md` yourself. Keep `warnings` (e.g. `PASS with console errors`, identical/blank captures) — it sets the vision depth in the next step.
 
 6. **Vision spot-check the batch.** Mechanical verification proves the files exist; it cannot prove the pixels agree with the verdict. Apply the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md):
    - Image set per verified task: every screenshot referenced by a FAIL/BLOCKED TC section; for a PASS task, its last embedded screenshot; for any task whose step-5 JSON carried `warnings`, also its first embedded screenshot. For a journey (`| Kind | journey |`), use the contract's journey image set: each FAIL stage's screenshots, each attempted stage that ended BLOCKED, the last attempted stage's, and the Cleanup stage's when the file has one and it was attempted — a stage BLOCKED but not attempted (`depends on TC-NN`, missing Run data, an unusable run tag) and a result BLOCKED before any stage need no image and are never a mismatch.
@@ -310,6 +308,6 @@ QA My App run-all  <runId>
 - **`task-queue.json` is the source of truth during the run.** Read it before every dispatch, write it after every state transition. The summary at the end is derived from it.
 - **Always launch full-parallel batches up to `parallel_test_runners`.** Do NOT serialize unless the work list has exactly one task.
 - **One retry on verification failure**, no retry on runner exception (that's `BLOCKED` immediately — the runner couldn't even start).
-- A task is **not** "complete" until `verify-result.mjs` says so **and** the Phase 2 vision spot-check confirms the screenshots agree with the verdict. The runner's self-report is advisory, not authoritative.
+- A task is **not** "complete" until the result check says so **and** the Phase 2 vision spot-check confirms the screenshots agree with the verdict. The runner's self-report is advisory, not authoritative.
 - Never modify `QA-tests/tasks/*.md` or `QA-tests/journeys/*.md` during a run — those are the input contract.
 - Never edit historical runs — `task-queue.json` belongs to its own run dir; `history.json` is append-only.
