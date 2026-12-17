@@ -20,6 +20,8 @@ This file holds two procedures: **Record the baseline** (run at the end of init,
 
 ### Output
 
+A file listed in `dirtyAtBaseline` stays stale until the baseline is recorded again (sync does this at its end).
+
 The file `QA-tests/.qa-catalog/baseline.json`:
 
 ```json
@@ -38,19 +40,20 @@ With no git: `"commit": null` and `"dirtyAtBaseline": []`.
 ### Inputs
 
 - `QA-tests/catalog.json` and `QA-tests/.qa-catalog/baseline.json`.
+- Paths are relative to the git repository root. If the project root is a subdirectory of the repository, git paths carry a prefix: a git path matches a baseline file when it equals it or ends with `/` + the baseline file.
 - Optional: the notice flag. When the caller asks for the one-line notice (status, run-all), also produce the notice text.
 
 ### Steps
 
-1. Glob `QA-tests/catalog.json`. If it does not exist, the report is `{"error":"no-catalog"}`; stop.
-2. Glob `QA-tests/.qa-catalog/baseline.json`. If it does not exist (a catalog written before v3 has none), the report is `"baseline": "missing"` with empty `stale`, `removed` and `added`; skip to step 7.
+1. Read `QA-tests/catalog.json` with `limit: 1`. If the Read fails with a "file does not exist" error, the report is `{"error":"no-catalog"}`; stop.
+2. Read `QA-tests/.qa-catalog/baseline.json` with `limit: 1`. If it does not exist (a catalog written before v3 has none), the report is `"baseline": "missing"` with empty `stale`, `removed` and `added`; skip to step 7.
 3. Read both files. If `baseline.json` cannot be parsed, treat it as missing (step 2). If its `commit` is `null`, the report is `"baseline": "no-git"` with empty lists; skip to step 7.
-4. Run `git diff --name-only <commit>` with Bash. Then run `git status --porcelain` with Bash (for a rename `old -> new`, use both paths). If either command fails (for example the commit no longer exists after a history rewrite), treat the baseline as `"no-git"` and skip to step 7.
-5. **Stale** — the entries of the baseline `files` that appear in either command's output or in `dirtyAtBaseline`. For each, if a catalog route has that `sourceFile`, report `{ "path": "<route path>", "sourceFile": "<file>" }`; a stale file that is no route's source (a layout or shared file) is reported as `{ "path": null, "sourceFile": "<file>" }`.
-6. **Removed** — the entries of the baseline `files` that Glob no longer finds. Report them like stale entries (`path` is the route path when a route has that `sourceFile`, else `null`). A file that is removed is never also stale.
+4. Run `git diff --name-only <commit>` with Bash. Then run `git status --porcelain` with Bash (for a rename `old -> new`, use both paths). Paths in `git status --porcelain` output wrapped in double quotes are unquoted, and their backslash escapes resolved, before comparing; for a rename line `R  old -> new` both names count as changed. If either command fails (for example the commit no longer exists after a history rewrite), treat the baseline as `"no-git"` and skip to step 7.
+5. **Stale** — the entries of the baseline `files` that appear in either command's output or in `dirtyAtBaseline`. For each catalog route that has that `sourceFile`, report `{ "path": "<route path>", "sourceFile": "<file>" }` — one entry per route, so several routes sharing a `sourceFile` each get an entry. A stale file that is no route's `sourceFile` (a layout or shared file) produces no entry.
+6. **Removed** — the entries of the baseline `files` (only those are checked) that no longer exist. To test one, Read the file with `limit: 1`; a "file does not exist" error means it was removed. Never Glob a literal path: route files contain `[id]`, `[...slug]`, `(group)` and `{}`, which Glob treats as pattern syntax. Report them like stale entries (one entry per catalog route with that `sourceFile`; a removed file that is no route's `sourceFile` produces no entry). A file that is removed is never also stale.
 7. **Added** — always `[]` here. This procedure only detects drift in files that are already cataloged. The authoritative list of added routes is produced by the `route-discoverer` subagent during `/qa-my-app:sync`.
 8. Set `"baseline"` to `"ok"` (or to `"missing"` / `"no-git"` as decided above).
-9. **Notice text.** Let `driftCount` be the number of `stale` entries plus the number of `removed` entries.
+9. **Notice text.** Let `driftCount` be the number of `stale` entries plus the number of `removed` entries (routes only).
    - `baseline` is `missing` or `no-git`: `Drift unknown — no baseline recorded. Run /qa-my-app:sync.`
    - `driftCount` is `0`: `[qa-my-app] up to date`
    - otherwise: `[qa-my-app] ⚠ <driftCount> route(s) drifted — run /qa-my-app:sync`

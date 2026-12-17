@@ -7,7 +7,8 @@
 
 Conventions used below:
 
-- "has `<path>`" means Glob finds that file or directory at the project root (or at the given path).
+- "has `<path>`" for a file means Glob finds that file at the project root (or at the given path).
+- "has `<dir>`" for a directory means the directory exists, and a directory exists when Glob `<dir>/**/*` returns at least one file.
 - "has dep `<name>`" means `<name>` is a key of `dependencies` or `devDependencies` in the root `package.json`. When there is no `package.json` (or it cannot be parsed), treat it as `{}`: no deps, no scripts, no engines.
 - "first file matching `<pattern>`" means Glob `**/<pattern>` from the project root, ignoring every path that has a segment starting with `.` or named `node_modules`, `dist` or `build`; take the first hit, or none.
 
@@ -18,7 +19,7 @@ Conventions used below:
 2. **Pick the framework.** Check these rules in order and stop at the first one that matches. Each rule gives `framework`, `routeGlobs`, `componentGlobs`, `devUrl`, `runDev`.
    - `runDev` for the Node frameworks is `"npm run dev"` when `package.json` has a `scripts.dev` entry, otherwise `null`. (Angular uses `scripts.start` and `"npm start"` instead.)
    1. **Next.js** — has dep `next`.
-      - `appRouter` = has `app` or has `src/app`; `pagesRouter` = has `pages` or has `src/pages`.
+      - `appRouter` = Glob `app/**/*` or Glob `src/app/**/*` returns at least one file; `pagesRouter` = Glob `pages/**/*` or Glob `src/pages/**/*` returns at least one file.
       - `framework`: `"next-app"` when `appRouter`, else `"next-pages"`.
       - `routeGlobs`: for `next-app` `["app/**/page.{ts,tsx,js,jsx}", "src/app/**/page.{ts,tsx,js,jsx}"]`; for `next-pages` `["pages/**/*.{ts,tsx,js,jsx}", "src/pages/**/*.{ts,tsx,js,jsx}"]`.
       - `componentGlobs`: `["components/**/*.{ts,tsx,js,jsx}", "src/components/**/*.{ts,tsx,js,jsx}"]`.
