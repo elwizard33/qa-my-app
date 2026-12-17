@@ -77,7 +77,7 @@ Return ONLY this single JSON line (the skills parse it):
 
 ## How the supervisor uses your verdict
 
-A `mismatch` counts exactly like a mechanical verification failure in the dispatch loop: on attempt 1 the runner is re-dispatched once; on attempt 2 the task becomes `failed-verification` with your mismatch notes persisted into `verificationIssues` (and surfaced on the dashboard). You never perform that escalation yourself.
+A `mismatch` counts exactly like a mechanical verification failure in the dispatch loop: on attempt 1 the runner is re-dispatched once; on attempt 2 the task becomes `failed-verification` with your mismatch notes persisted into `verificationIssues` (and surfaced in the run report). You never perform that escalation yourself.
 
 ## Constraints
 - **Never** edit `result.md`, screenshots, task files, or any queue — you only read and report.

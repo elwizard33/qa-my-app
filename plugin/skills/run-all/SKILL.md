@@ -2,7 +2,7 @@
 description: Run end-to-end tests for some or all pages and user journeys in this app. Asks the user which routes/tasks to cover (or accepts a filter argument), builds a persistent task-queue index for the run, dispatches batches of test-runner subagents in parallel, verifies each returned result.md against the schema and its screenshots against their claims (vision spot-check), retries verification failures once, then writes a final cross-task report. Use after a sprint, after a dependency bump, or before a release.
 argument-hint: [task-filter]
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(git diff *), Bash(git status *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
+allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(git diff *), Bash(git status *), Bash(mkdir -p *), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
 ---
 
 # /qa-my-app:run-all — Full-platform parallel test run
@@ -124,11 +124,7 @@ Run the dispatch block once here, before Phase 1, and keep the chosen agent and 
      "taskCount": <N>
    }
    ```
-5. Write `<runRoot>/task-queue.json` — **this is the persistent index that drives the loop**. Re-read and re-write it after every state transition so the run is resumable and auditable. After **every** save of `task-queue.json`, also run:
-   ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" "<runRoot>"
-   ```
-   This refreshes `<runRoot>/report.html` — a self-contained, auto-refreshing HTML dashboard the user can keep open in a browser tab to watch progress live (meta-refresh every 3s while the run is in flight; refresh disables itself once the run is complete).
+5. Write `<runRoot>/task-queue.json` — **this is the persistent index that drives the loop**. Re-read and re-write it after every state transition so the run is resumable and auditable. After **every** save of `task-queue.json`, also follow *Write the run report* in `${CLAUDE_PLUGIN_ROOT}/skills/run/run-records.md`. This refreshes `<runRoot>/report.md` — a Markdown report the user can open at any time to see progress (it is the live one; `summary.md` below is the final write-up).
 
    ```json
    {
@@ -160,11 +156,7 @@ Run the dispatch block once here, before Phase 1, and keep the chosen agent and 
      ]
    }
    ```
-6. Render the initial dashboard so the user can open it before the first task lands:
-   ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" "<runRoot>"
-   ```
-   Print the absolute path to `<runRoot>/report.html` to the console so the user can open it. On Windows, you may additionally invoke `start "" "<runRoot>/report.html"` to auto-open it; on macOS, `open`; on Linux, `xdg-open`. Skip the auto-open if you're unsure of the platform.
+6. Write the initial report so the user can open it before the first task lands: follow *Write the run report* in `${CLAUDE_PLUGIN_ROOT}/skills/run/run-records.md`. Print the absolute path to `<runRoot>/report.md` to the console.
 
 ### Phase 2 — Dispatch / verify / update loop
 
@@ -181,7 +173,7 @@ Repeat:
 
 2. **Mark dispatched.** For each picked task:
    - Set `status = "dispatched"`, `attempt += 1`, `startedAt = <ISO-8601>`.
-   - Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" "<runId>" <seq> --attempt <attempt>`, append its `runTag` to the item's `runTags`.
+   - Read `${CLAUDE_PLUGIN_ROOT}/skills/run/run-tag.md` and follow it with `runId` `<runId>`, `seq` `<seq>` and `attempt` `<attempt>`; append its `runTag` to the item's `runTags`.
    - Save `task-queue.json`.
 
 3. **Hand off.** Spawn each picked item's chosen runner (`qa-test-runner` or `qa-test-runner-<slug>`), in parallel within the batch. Each spawn gets its own Playwright process — no context coordination needed. Payload:
@@ -206,7 +198,7 @@ Repeat:
      }
    }
    ```
-   `previousRunTags` holds only real tags produced by `run-tag.mjs` for this item's earlier attempts (the item's `runTags` before this attempt's tag was appended). On a first attempt pass `[]` — never an empty string or a placeholder.
+   `previousRunTags` holds only real tags produced by `run-tag.md` for this item's earlier attempts (the item's `runTags` before this attempt's tag was appended). On a first attempt pass `[]` — never an empty string or a placeholder.
 
 4. **Wait for the batch to report back.** Each runner returns one JSON line with `{ taskId, claimedResult, screenshotsClaimed }` and has written `result.md` + screenshots into `<runDir>/<taskId>/`.
 
@@ -224,11 +216,7 @@ Repeat:
    - **If valid AND vision confirmed** → set `status = "complete"`, copy `parsed.{result → verdict, tcCount, passCount, failCount, blockedCount, screenshotsOnDisk → screenshots, consoleErrors, networkFailures, defects}` onto the task entry, `finishedAt = <ISO-8601>`.
    - **If invalid OR vision mismatch, AND `attempt < 2`** → set `status = "pending"`, record `verificationIssues = issues` plus any vision mismatch lines. The loop will pick it back up and re-dispatch it.
    - **If invalid OR vision mismatch, AND `attempt === 2`** → set `status = "failed-verification"`, `verdict = "BLOCKED"`, persist `verificationIssues` (mechanical + vision). The runner produced unparseable output or unconvincing evidence twice — that's a real defect and gets surfaced in the summary.
-   - Save `task-queue.json` after every transition, **and immediately** re-run:
-     ```bash
-     node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" "<runRoot>"
-     ```
-     so the open browser tab picks up the new state on its next auto-refresh tick.
+   - Save `task-queue.json` after every transition, **and immediately** follow *Write the run report* in `${CLAUDE_PLUGIN_ROOT}/skills/run/run-records.md` so `report.md` shows the new state.
 
 8. **Loop.**
 
@@ -279,14 +267,11 @@ Once the loop exits, derive the summary from `task-queue.json` only (single sour
 
 Write the **Possible leftover data** section only when a journey ended `failed-verification` or never returned a valid result: its cleanup may not have run, so list its `runTags`. Also list, per journey, anything its result reports under `## Leftover data`. Omit the section when there is nothing to list.
 
-### Phase 4 — Append to history index + final dashboard render
+### Phase 4 — Append to history index + final run report
 
-Run, in order:
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" append "<runRoot>"
-node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs"   "<runRoot>"
-```
-The first updates `QA-tests/results/history.json`, `QA-tests/results/latest.json`, and `QA-tests/results/by-task/<taskId>/latest.json`. The second writes a final, non-refreshing `<runRoot>/report.html` (with the "live" dot dimmed, auto-refresh disabled, and the total run duration in the header) so the dashboard becomes the canonical browse view for the run.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/run/run-records.md` and follow, in order, *Append the run to the index* and *Write the run report* for `<runRoot>`.
+
+The first updates `QA-tests/results/history.json`, `QA-tests/results/latest.json`, and `QA-tests/results/by-task/<taskId>/latest.json`. The second writes the final `<runRoot>/report.md` (status `finished`) so it becomes the canonical browse view for the run; `summary.md` stays the final write-up and `report.md` is the live one.
 
 ### Phase 5 — Print compact console summary
 
@@ -295,7 +280,7 @@ QA My App run-all  <runId>
   selection: <interactive routes | filter arg>
   tasks:    <N>   journeys: <J>   pass: <X>   fail: <Y>   blocked: <Z>   verif-failed: <V>
   results:  QA-tests/results/runs/<runId>/summary.md
-  report:   QA-tests/results/runs/<runId>/report.html    ← open in a browser
+  report:   QA-tests/results/runs/<runId>/report.md
   queue:    QA-tests/results/runs/<runId>/task-queue.json
   defects:  <list of DEF-* ids> (or "none")
 ```

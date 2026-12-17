@@ -3,7 +3,7 @@ description: Verify the work in flight — test only what changed. Resolves scop
 when_to_use: |
   Use right after making a change to confirm it works, to test a specific page or ticket end-to-end, or to verify a PR before pushing. Trigger phrases include "verify this", "test what I changed", "does my change work", "verify the ticket", "test this page now", "check my PR", "verify PROJ-123", and "test the form I just built".
 argument-hint: "[ticket-id | route | path | --branch [base] | --staged]"
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/change-scope.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(git rev-parse *), Bash(claude mcp list *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/change-scope.mjs" *), Bash(git rev-parse *), Bash(claude mcp list *), Bash(mkdir -p *), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer), Agent(qa-my-app:journey-author)
 ---
 
 # /qa-my-app:verify — Test what changed (or what a ticket asks for)
@@ -125,18 +125,14 @@ Reuse the `/qa-my-app:run-all` dispatch/verify loop, scoped to just the collecte
 1. `runId = <UTC ISO-8601, ':' → '-'>`; `runRoot = QA-tests/results/runs/<runId>`.
 2. **Work list.** Build `tasks = [{ taskId, taskFile, route, kind, seq, status, attempt, runTags: [] }]`: the page tasks first (`kind: "task"`), then the journeys (`kind: "journey"`, `taskFile` = the catalog entry's `file`, `route` = its first route). `seq` is the item's 1-based position in this list and never changes; `status` starts `"pending"` and `attempt` starts `0`. Never reuse a `seq` or a run tag across items. If the list has more than 999 items, stop and ask the user to narrow the scope. Create `<runRoot>/` and one subfolder per item.
 3. Write `<runRoot>/run.json` (include `"filter": "<resolved scope>"` and, if present, `"acceptanceCriteria": [...]`), and write `<runRoot>/task-queue.json` from the work list exactly as `/qa-my-app:run-all` Phase 1 does; keep it current after every state transition.
-4. Dispatch runners exactly as `/qa-my-app:run-all` Phase 2 does — page tasks first, then journeys, in parallel batches of `${user_config.parallel_test_runners}` within each wave. For every dispatch, set `attempt += 1`, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" "<runId>" <seq> --attempt <attempt>` with the item's own `seq`, append the tag to its `runTags`, and pass `"runTag"`, `"runTagLower"` and `previousRunTags` (`[]` on a first attempt, otherwise only the real tags from that item's earlier attempts). The browser agent and `loginState` are chosen per item by the dispatch block; an item the block BLOCKED gets the block's minimal `result.md` instead of a runner and skips steps 5–6. Each runner fills and submits the forms for real and writes `result.md` with embedded screenshots and — when the task carries acceptance criteria — the `## Acceptance criteria` results table.
+4. Dispatch runners exactly as `/qa-my-app:run-all` Phase 2 does — page tasks first, then journeys, in parallel batches of `${user_config.parallel_test_runners}` within each wave. For every dispatch, set `attempt += 1`, read `${CLAUDE_PLUGIN_ROOT}/skills/run/run-tag.md` and follow it with `runId` `<runId>`, the item's own `seq` and `attempt` `<attempt>`, append the tag to its `runTags`, and pass `"runTag"`, `"runTagLower"` and `previousRunTags` (`[]` on a first attempt, otherwise only the real tags from that item's earlier attempts). The browser agent and `loginState` are chosen per item by the dispatch block; an item the block BLOCKED gets the block's minimal `result.md` instead of a runner and skips steps 5–6. Each runner fills and submits the forms for real and writes `result.md` with embedded screenshots and — when the task carries acceptance criteria — the `## Acceptance criteria` results table.
 5. Verify each result by following `${CLAUDE_PLUGIN_ROOT}/skills/run/result-check.md` for `<runRoot>/<taskId>` (trust its `valid`/`issues`; keep its `warnings` for step 6); one retry on verification failure.
 6. **Vision spot-check** every verified result per the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md): `Read` the screenshots referenced by FAIL/BLOCKED TCs, plus the last embedded screenshot of each PASS task (and the first one when step 5 returned `warnings`), and compare each image to its claim in `result.md`. For a journey (`| Kind | journey |`), use the contract's journey image set: each FAIL stage's screenshots, each attempted stage that ended BLOCKED, the last attempted stage's, and the Cleanup stage's when the file has one and it was attempted — a stage BLOCKED but not attempted (`depends on TC-NN`, missing Run data, an unusable run tag) and a result BLOCKED before any stage need no image and are never a mismatch. Review directly when the batch's image set is ≤ 12 images; above that, fan out `Agent(qa-my-app:result-reviewer)` in batches of `${user_config.parallel_test_runners}`. A `mismatch` counts as a verification failure — the same one-retry path as step 5, then re-verify + re-check.
-7. After every state transition, refresh the dashboard: `node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" "<runRoot>"`.
+7. After every state transition, follow *Write the run report* in `${CLAUDE_PLUGIN_ROOT}/skills/run/run-records.md` so `report.md` shows the new state.
 
 ### Phase 3 — Report
 
-Write `<runRoot>/summary.md` as `/qa-my-app:run-all` does (including its **Possible leftover data** section when it applies), then append history + render the final dashboard:
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" append "<runRoot>"
-node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs"   "<runRoot>"
-```
+Write `<runRoot>/summary.md` as `/qa-my-app:run-all` does (including its **Possible leftover data** section when it applies), then read `${CLAUDE_PLUGIN_ROOT}/skills/run/run-records.md` and follow, in order, *Append the run to the index* and *Write the run report* for `<runRoot>`.
 
 Print a compact console summary led by the **verdict against the change/ticket**:
 
@@ -146,7 +142,7 @@ QA verify  <runId>
   routes:   <list>
   tasks:    <N>   journeys: <J>   pass: <X>   fail: <Y>   blocked: <Z>
   criteria: <P/Q acceptance criteria verified>   (omit if none)
-  report:   QA-tests/results/runs/<runId>/report.html   ← open in a browser
+  report:   QA-tests/results/runs/<runId>/report.md
   defects:  <DEF-* ids, or "none">
 ```
 

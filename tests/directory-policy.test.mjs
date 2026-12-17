@@ -317,7 +317,7 @@ describe("journeys: running skills", () => {
 
   test("run, run-all and verify can compute run tags and pass them to the runner", () => {
     for (const s of ["run", "run-all", "verify"]) {
-      assert.match(tools(s), /scripts\/run-tag\.mjs/, s);
+      assert.match(skill(s), /skills\/run\/run-tag\.md/, s);
       assert.match(skill(s), /"runTag"/, s);
       assert.match(skill(s), /previousRunTags/, s);
     }
@@ -375,7 +375,7 @@ describe("journeys: final review fixes", () => {
     const v = skill("verify");
     assert.match(v, /\{ taskId, taskFile, route, kind, seq, status, attempt, runTags: \[\] \}/);
     assert.match(v, /task-queue\.json/);
-    assert.match(v, /run-tag\.mjs" "<runId>" <seq> --attempt <attempt>/);
+    assert.match(v, /skills\/run\/run-tag\.md/);
     assert.match(v, /affectedJourneys` is non-empty/);
   });
 
@@ -503,6 +503,23 @@ describe("directory policy: login map and result check are procedures", () => {
   });
   test("no skill or agent runs auth-resolve or verify-result", () => {
     const hits = TEXT_FILES.filter((f) => f.endsWith(".md") && /auth-resolve\.mjs|verify-result\.mjs|auth-map\.mjs/.test(text(f)));
+    assert.deepEqual(hits.map(rel), []);
+  });
+});
+
+describe("directory policy: run tags, index and report are procedures", () => {
+  test("procedure files exist with the required sections", () => {
+    for (const p of ["skills/run/run-tag.md", "skills/run/run-records.md"]) {
+      const body = text(join(PLUGIN, p));
+      for (const h of ["## Inputs", "## Steps", "## Output"]) assert.ok(body.includes(h), `${p} lacks ${h}`);
+    }
+    assert.match(text(join(PLUGIN, "skills/run/run-tag.md")), /QA-1216-142211-0071/);
+    const rec = text(join(PLUGIN, "skills/run/run-records.md"));
+    assert.match(rec, /## Append the run to the index/);
+    assert.match(rec, /## Write the run report/);
+  });
+  test("no Markdown file mentions the retired run scripts or the HTML report", () => {
+    const hits = TEXT_FILES.filter((f) => f.endsWith(".md") && /run-tag\.mjs|results-index\.mjs|render-report|report\.html/.test(text(f)));
     assert.deepEqual(hits.map(rel), []);
   });
 });

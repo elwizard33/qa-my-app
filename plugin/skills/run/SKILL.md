@@ -2,7 +2,7 @@
 description: Execute a single QA task or user journey end-to-end via the qa-test-runner subagent (project-level, installed by /qa-my-app:init). Writes a date-stamped result.md with per-TC pass/fail, embedded screenshots, console errors, and network failures, verifies it mechanically (the result check) and against its screenshot evidence (vision spot-check), then appends to QA-tests/results/history.json. Argument is the task or journey id (e.g. T03, T03-customers-create, or J01).
 argument-hint: <task-or-journey-id>
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
+allowed-tools: Read, Grep, Glob, Write, Edit, Bash(mkdir -p *), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
 ---
 
 # /qa-my-app:run — Execute one task
@@ -86,7 +86,7 @@ Locate the task file matching `$ARGUMENTS`. If none found, list available task a
 Never read a storage-state file, never print one, and never put a username or password in a payload.
 If the dispatch block BLOCKED the task, it has already written and verified `<runDir>/result.md`: skip the spawn below and Phase 3, go straight to Phase 4, and lead Phase 5 with the note.
 
-**Run tag.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" "<runId>" 1` (add `--attempt 2` for the retry) and keep its `runTag` and `runTagLower`. On the first attempt pass `"previousRunTags": []`; on the retry, pass the first attempt's tag in `previousRunTags`. It only ever holds real tags produced by `run-tag.mjs` for earlier attempts of this item, never an empty string or placeholder.
+**Run tag.** Read `${CLAUDE_PLUGIN_ROOT}/skills/run/run-tag.md` and follow it with `runId` `<runId>`, `seq` `1` (and `attempt` `2` for the retry); keep its `runTag` and `runTagLower`. On the first attempt pass `"previousRunTags": []`; on the retry, pass the first attempt's tag in `previousRunTags`. It only ever holds real tags produced by `run-tag.md` for earlier attempts of this item, never an empty string or placeholder.
 
 Spawn the chosen project-level runner (`qa-test-runner` or `qa-test-runner-<slug>`) with this payload:
 
@@ -97,8 +97,8 @@ Spawn the chosen project-level runner (`qa-test-runner` or `qa-test-runner-<slug
   "runDir":   "<runDir>",
   "runId":    "<runId>",
   "devUrl":   "${user_config.dev_url}",
-  "runTag":   "<from run-tag.mjs>",
-  "runTagLower": "<from run-tag.mjs>",
+  "runTag":   "<from run-tag.md>",
+  "runTagLower": "<from run-tag.md>",
   "previousRunTags": [],
   "settings": {
     "browserChannel": "${user_config.browser_channel}",
@@ -120,18 +120,15 @@ The runner writes `<runDir>/result.md` and embeds every screenshot inline.
 
 **Vision spot-check.** Apply the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md): for this single task, `Read` every screenshot referenced by a FAIL/BLOCKED TC; for a PASS, its last embedded screenshot — plus the first one when the gate returned `warnings` — and check each image against the claim in `result.md` (toast text, new row, error banner, correct route — never a blank/loader/login-wall frame unless the task expects one). For a journey (`| Kind | journey |`), use the contract's journey image set: each FAIL stage's screenshots, each attempted stage that ended BLOCKED, the last attempted stage's, and the Cleanup stage's when the file has one and it was attempted — a stage BLOCKED but not attempted (`depends on TC-NN`, missing Run data, an unusable run tag) and a result BLOCKED before any stage need no image and are never a mismatch. A single-item image set is always small: review it directly here, do not spawn `qa-my-app:result-reviewer` for one task.
 
-**One retry.** If the gate is invalid **or** the vision check reports a `mismatch`: re-dispatch the same runner once with the same payload except `runTag`/`runTagLower` (the attempt-2 tag from `run-tag.mjs`) and `previousRunTags` (the attempt-1 tag) (attempt 2), then re-run the gate and the spot-check. If it fails again, stop retrying — continue to Phase 4 so history and the dashboard still record what happened, and lead Phase 5's summary with the verification/vision failure instead of the runner's claimed verdict. If a journey ends `failed-verification` — both attempts without a valid result, or a vision mismatch on the retry — its Cleanup may not have run or may not be proven: tell the user that records tagged with those run tags may remain in the app, and list the tags (the same rule as `/qa-my-app:run-all`'s **Possible leftover data**).
+**One retry.** If the gate is invalid **or** the vision check reports a `mismatch`: re-dispatch the same runner once with the same payload except `runTag`/`runTagLower` (the attempt-2 tag from `run-tag.md`) and `previousRunTags` (the attempt-1 tag) (attempt 2), then re-run the gate and the spot-check. If it fails again, stop retrying — continue to Phase 4 so history and the run report still record what happened, and lead Phase 5's summary with the verification/vision failure instead of the runner's claimed verdict. If a journey ends `failed-verification` — both attempts without a valid result, or a vision mismatch on the retry — its Cleanup may not have run or may not be proven: tell the user that records tagged with those run tags may remain in the app, and list the tags (the same rule as `/qa-my-app:run-all`'s **Possible leftover data**).
 
-### Phase 4 — Append to the run history + render dashboard
-Run, in order:
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" append "QA-tests/results/runs/<runId>"
-node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs"   "QA-tests/results/runs/<runId>"
-```
-The first updates `QA-tests/results/history.json`, `QA-tests/results/latest.json`, and `QA-tests/results/by-task/<taskId>/latest.json`. The second writes `QA-tests/results/runs/<runId>/report.html` — a self-contained HTML dashboard for the run (single-task runs render with auto-refresh off since the work is already done by the time we get here).
+### Phase 4 — Append to the run history + write the run report
+Read `${CLAUDE_PLUGIN_ROOT}/skills/run/run-records.md` with `runRoot` `QA-tests/results/runs/<runId>` and follow, in order, *Append the run to the index* and *Write the run report*.
+
+The first updates `QA-tests/results/history.json`, `QA-tests/results/latest.json`, and `QA-tests/results/by-task/<taskId>/latest.json`. The second writes `QA-tests/results/runs/<runId>/report.md` — a Markdown report for the run.
 
 ### Phase 5 — Print summary
-Print the runner's single-line JSON summary plus the absolute paths to both `result.md` and `report.html`.
+Print the runner's single-line JSON summary plus the absolute paths to both `result.md` and `report.md`.
 
 ## Result schema (enforced by the runner)
 See the `## qa-test-runner` template in [`browser-agents.md`](../init/browser-agents.md) for the full result.md template. Highlights:
