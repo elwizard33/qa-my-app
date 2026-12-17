@@ -16,7 +16,7 @@ Run `/plugin marketplace add elwizard33/qa-my-app`, then `/plugin install qa-my-
 
 ## What it runs and writes
 
-- Bundled Node.js scripts (pure standard library) that Claude runs when a command needs them: framework detection, fingerprints, drift checks, result verification and the HTML report.
+- Bundled Node.js scripts (pure standard library) that Claude runs when a command needs them: framework detection, drift checks, result verification and the HTML report.
 - Two browser agents that `/qa-my-app:init` copies into your project's `.claude/agents/` folder. Each one starts its own local browser through a pinned Model Context Protocol server: Playwright MCP version 0.0.78 (default) or Chrome DevTools MCP version 1.6.0, fetched by your Node.js package runner.
 - Files under `QA-tests/` in your project: the catalog, tasks, results and screenshots.
 

@@ -484,3 +484,22 @@ describe("directory policy: browser agents ship as templates in a reference file
     assert.deepEqual(hits.map(rel), []);
   });
 });
+
+describe("directory policy: stack detection and drift are procedures", () => {
+  const md = () => TEXT_FILES.filter((f) => f.endsWith(".md"));
+  test("procedure files exist with the required sections", () => {
+    for (const p of ["skills/init/detect-stack.md", "skills/sync/drift.md"]) {
+      const body = text(join(PLUGIN, p));
+      for (const h of ["## Inputs", "## Steps", "## Output"]) assert.ok(body.includes(h), `${p} lacks ${h}`);
+    }
+    const drift = text(join(PLUGIN, "skills/sync/drift.md"));
+    assert.match(drift, /## Record the baseline/);
+    assert.match(drift, /## Drift report/);
+    assert.match(drift, /"version": 3/);
+    assert.match(drift, /dirtyAtBaseline/);
+  });
+  test("no skill or agent runs the retired scripts or mentions fingerprints", () => {
+    const hits = md().filter((f) => /detect-framework\.mjs|catalog-diff\.mjs|fingerprint\.mjs|fingerprints\.json|"fingerprint"|sha256/i.test(text(f)));
+    assert.deepEqual(hits.map(rel), []);
+  });
+});

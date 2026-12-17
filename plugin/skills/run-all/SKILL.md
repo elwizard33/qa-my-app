@@ -2,7 +2,7 @@
 description: Run end-to-end tests for some or all pages and user journeys in this app. Asks the user which routes/tasks to cover (or accepts a filter argument), builds a persistent task-queue index for the run, dispatches batches of test-runner subagents in parallel, verifies each returned result.md against the schema and its screenshots against their claims (vision spot-check), retries verification failures once, then writes a final cross-task report. Use after a sprint, after a dependency bump, or before a release.
 argument-hint: [task-filter]
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
+allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(git diff *), Bash(git status *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/run-tag.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/render-report.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/results-index.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/verify-result.mjs" *), Bash(mkdir -p *), Bash(start *report.html*), Bash(xdg-open *report.html*), Bash(open *report.html*), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
 ---
 
 # /qa-my-app:run-all — Full-platform parallel test run
@@ -43,7 +43,7 @@ Read `QA-tests/catalog.json` and `QA-tests/tasks/T*.md` to build the full univer
 - `journeys` → every journey. `tasks` → every page task and no journeys.
 - A route prefix (`/customers`) → every task whose catalog entry's route starts with it, and every journey whose `routes` include a route starting with it.
 - `failed` → tasks and journeys whose most recent entry in `QA-tests/results/history.json` is FAIL or BLOCKED.
-- `changed` → tasks whose route source is dirty per `node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" --json`, and journeys whose `routes` include such a route.
+- `changed` → tasks whose route source is dirty per the "Drift report" in `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` (Read it and follow it; a route is dirty when its `sourceFile` is in `stale`; when `baseline` is `missing` or `no-git`, tell the user drift is unknown and that `changed` matches nothing), and journeys whose `routes` include such a route.
 
 **If `$ARGUMENTS` is empty**, ask the user **one** `AskUserQuestion` with the catalog's routes as a multi-select:
 

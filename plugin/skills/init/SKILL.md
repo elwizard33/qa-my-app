@@ -2,7 +2,7 @@
 description: Bootstrap a fresh QA-tests/ folder in this project. Auto-detects the framework, discovers every route, loads each page in a real browser, inventories every form/button/modal/role guard, and writes deep test tasks. Use on a new project or to re-baseline the catalog. Optional argument is the dev server URL (defaults to the configured value, then to the framework-detected default).
 argument-hint: [dev-server-url]
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/fingerprint.mjs" *), Bash(git rev-parse *), Bash(mkdir -p *), Bash(claude mcp list *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(git status *), Bash(git rev-parse *), Bash(mkdir -p *), Bash(claude mcp list *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:journey-author)
 ---
 
 # /qa-my-app:init — Bootstrap QA-tests/
@@ -10,7 +10,7 @@ allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAU
 ## Gather context first
 Before Phase 0, collect these three facts and keep them for the rest of this skill:
 1. **Repo root** — run `git rev-parse --show-toplevel` with Bash. If it fails, use the current working directory.
-2. **Framework detection** — run `node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs"` with Bash and keep its JSON output.
+2. **Framework detection** — Read `${CLAUDE_PLUGIN_ROOT}/skills/init/detect-stack.md` and follow it; keep the JSON descriptor it outputs.
 3. **Existing QA-tests folder** — Glob `QA-tests/**`. Any match means `EXISTS`; no match means `MISSING`.
 
 ## Runtime settings (from `/plugin` user config)
@@ -322,7 +322,6 @@ After all tasks are authored, finalize (and overwrite) the catalog files. `catal
        {
          "path": "/customers",
          "sourceFile": "...",
-         "fingerprint": "<sha256>",
          "requiresAuth": true,
          "rolesAllowed": ["admin"],
          "guards": ["withAuth"],
@@ -343,10 +342,10 @@ After all tasks are authored, finalize (and overwrite) the catalog files. `catal
      ]
    }
    ```
-   The `stack` block is sourced verbatim from `detect-framework.mjs` output. The `integrations` block records the Phase 0 selection so the test-runner can later file defects against the chosen tracker via its MCP. The `auth` block holds **no secrets** — `rolesUsed` is the distinct set of `rolesAllowed` across all routes (plus `defaultRole`), and `rolesConfigured` is the `rolesResolved` list from `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json`. It lets `/qa-my-app:status` report which roles still need a saved login. The `journeys` array is optional — it holds exactly what `journey-author` returned in Phase 4.5, is `[]` when the phase ran but no journey was written, and is absent only when the phase was skipped because `max_journeys` is `0`.
+   The `stack` block is sourced verbatim from the `detect-stack.md` descriptor. The `integrations` block records the Phase 0 selection so the test-runner can later file defects against the chosen tracker via its MCP. The `auth` block holds **no secrets** — `rolesUsed` is the distinct set of `rolesAllowed` across all routes (plus `defaultRole`), and `rolesConfigured` is the `rolesResolved` list from `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json`. It lets `/qa-my-app:status` report which roles still need a saved login. The `journeys` array is optional — it holds exactly what `journey-author` returned in Phase 4.5, is `[]` when the phase ran but no journey was written, and is absent only when the phase was skipped because `max_journeys` is `0`.
 2. `QA-tests/catalog.md` — human-readable table grouped by route, with columns: Path • Auth • Roles • Tasks. Followed by the Journeys table from Phase 4.5.
 3. `QA-tests/routes/<slug>.md` — one file per route containing the raw Page Analysis (element inventory).
-4. `QA-tests/.qa-catalog/fingerprints.json` — `{ "<sourceFile>": "<sha256>" }` for every analyzed source file. Compute SHAs with: `node "${CLAUDE_PLUGIN_ROOT}/scripts/fingerprint.mjs" <files...>`.
+4. `QA-tests/.qa-catalog/baseline.json` — Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` and follow its "Record the baseline" section, passing every analyzed source file (each route's `sourceFile` plus the layout and shared files the analyses list). Its result line goes into the Phase 6 receipt.
 
 ### Phase 6 — Summary
 Print a **✓ checklist receipt** so the user can see exactly what was created, then the follow-up notes. Use the real numbers from this run (substitute the bracketed values):
@@ -360,7 +359,7 @@ Print a **✓ checklist receipt** so the user can see exactly what was created, 
   ✓ <J> user journeys authored (max <max_journeys>)
   ✓ Saved logins: <X/Y roles ready | "single saved login" | "none">
   ✓ Catalog written: QA-tests/catalog.md + catalog.json (v3)
-  ✓ <N> source fingerprints recorded
+  ✓ baseline recorded at <short sha>   (or: ✓ baseline recorded (no git — drift detection off))
   ✓ Issue trackers: <list selected, or "none">
 
   You're ready. Run /qa-my-app:run-all to execute the suite,

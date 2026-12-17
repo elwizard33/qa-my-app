@@ -13,7 +13,8 @@ You are a catalog reconciliation specialist. You read the drift report and the c
 Drift report JSON:
 ```json
 {
-  "stale":   [{ "path": "/customers", "sourceFile": "...", "oldFingerprint": "...", "newFingerprint": "..." }],
+  "baseline": "ok",
+  "stale":   [{ "path": "/customers", "sourceFile": "..." }],
   "removed": [{ "path": "/legacy", "sourceFile": "..." }],
   "added":   ["app/reports/page.tsx"]
 }

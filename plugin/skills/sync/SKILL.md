@@ -1,15 +1,15 @@
 ---
 description: Re-scan only the routes whose source files changed since the last catalog generation, then patch QA-tests/catalog.json with adds/updates/removes. Run after pulling changes, before committing, or when /qa-my-app:status reports drift. Idempotent. Honors plugin user-config for parallelism, auth, and task depth.
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" *), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs" *), Bash(git diff *), Bash(mkdir -p *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:catalog-reconciler), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" *), Bash(git diff *), Bash(git status *), Bash(git rev-parse *), Bash(mkdir -p *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:catalog-reconciler), Agent(qa-my-app:journey-author)
 ---
 
 # /qa-my-app:sync — Reconcile catalog with current code
 
 ## Gather context first
 1. **Catalog present** — Glob `QA-tests/catalog.json`. A match means `YES`, otherwise `NO`.
-2. **Drift report** — run `node "${CLAUDE_PLUGIN_ROOT}/scripts/catalog-diff.mjs" --json` with Bash. If it fails, use `{"error":"no-catalog"}`.
-3. **Framework** — run `node "${CLAUDE_PLUGIN_ROOT}/scripts/detect-framework.mjs"` with Bash.
+2. **Drift report** — Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` and follow its "Drift report" section; keep the JSON it outputs (it is `{"error":"no-catalog"}` when there is no catalog).
+3. **Framework** — Read `${CLAUDE_PLUGIN_ROOT}/skills/init/detect-stack.md` and follow it; keep the JSON descriptor it outputs.
 4. **Recent changes** — run `git diff --name-only HEAD~5..HEAD` with Bash and keep at most the first 100 lines. If it fails (a young repo), use an empty list.
 
 ## Runtime settings
@@ -79,11 +79,15 @@ When spawning catalog-reconciler, route-discoverer, and test-author, use the **p
 The drift report JSON has this shape:
 ```json
 {
-  "stale":   [{ "path": "/customers", "sourceFile": "...", "oldFingerprint": "...", "newFingerprint": "..." }],
+  "baseline": "ok",
+  "stale":   [{ "path": "/customers", "sourceFile": "..." }],
   "removed": [{ "path": "/legacy", "sourceFile": "..." }],
   "added":   ["app/reports/page.tsx", "..."]
 }
 ```
+
+### Phase 0.5 — No baseline
+Skip this phase unless the drift report's `baseline` is `missing` or `no-git`. Then ask **one** `AskUserQuestion`: "I can't tell what changed since the catalog was built. Record the current code as the baseline (treat the catalog as current), or stop so you can run /qa-my-app:scan?" with the options "Record the baseline" and "Stop". On "Stop", stop. On "Record the baseline", Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md`, follow its "Record the baseline" section with the files from `catalog.routes[].sourceFile` (plus any layout files the catalog lists), and continue with an empty drift report (`stale`, `removed` and `added` all empty).
 
 ### Phase 1 — Reconcile
 Spawn the **`catalog-reconciler`** subagent with the drift report. It returns a plan:
@@ -101,12 +105,12 @@ Spawn the **`catalog-reconciler`** subagent with the drift report. It returns a 
 - For each task in `plan.delete`: remove `QA-tests/tasks/<task>.md`. If a route is removed entirely, also remove its `QA-tests/routes/<slug>.md`.
 
 ### Phase 3 — Patch catalog
-- Update `QA-tests/catalog.json` in place: bump `generatedAt`, refresh `settingsSnapshot`, update `routes[].fingerprint` and `rolesAllowed`/`requiresAuth`/`guards`/`httpMethods` for rescanned items, add/remove route entries.
+- Update `QA-tests/catalog.json` in place: bump `generatedAt`, refresh `settingsSnapshot`, update `rolesAllowed`/`requiresAuth`/`guards`/`httpMethods` for rescanned items, add/remove route entries.
 - Regenerate `QA-tests/catalog.md` from the JSON.
-- Update `QA-tests/.qa-catalog/fingerprints.json`.
+- Run "Record the baseline" (Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` and follow that section) over all current source files: every route's `sourceFile` plus the layout and shared files the analyses list.
 
 ### Phase 3.5 — Journeys
-Run this after the routes and tasks part of the catalog, `QA-tests/routes/*.md` and the fingerprints are updated, because `journey-author` reads them. This phase runs even when the drift report is empty (a catalog with no `journeys` key still gets its one proposal). Write the top-level `journeys` array of `QA-tests/catalog.json` and the Journeys table of `catalog.md` last.
+Run this after the routes and tasks part of the catalog, `QA-tests/routes/*.md` and the baseline are updated, because `journey-author` reads them. This phase runs even when the drift report is empty (a catalog with no `journeys` key still gets its one proposal). Write the top-level `journeys` array of `QA-tests/catalog.json` and the Journeys table of `catalog.md` last.
 - **Delete** (when the catalog has `journeys`, whatever `${user_config.max_journeys}` is): a journey whose `routes` include a route that was removed entirely is deleted — remove its `QA-tests/journeys/<id>.md` file and its catalog entry, and report it. If the file cannot be deleted (not permitted, or the delete fails), say so; it is harmless, because only journeys listed in the catalog are ever run.
 - **Rewrite** (when the catalog has `journeys` and `${user_config.max_journeys}` is greater than `0`; `0` means journeys are off, so nothing is rewritten): every other journey whose `routes` include a rescanned route is rewritten — spawn `qa-my-app:journey-author` once with `"mode": "write"`, the catalog, every `QA-tests/routes/*.md` analysis, an empty `"journeys"` list and `"rewrite"` set to those journey ids. Replace their catalog entries with what it returns. Entries with a `skipped` reason are not stored in the catalog — tell the user each one with its reason; a rewritten journey that comes back skipped is removed from the catalog and its file deleted (same rule as above if the delete fails), and reported under removed journeys.
 - **Propose** (only when `${user_config.max_journeys}` is greater than `0`). Run `/qa-my-app:init` Phase 4.5 once (propose, ask once, write, record) in either of these cases:
