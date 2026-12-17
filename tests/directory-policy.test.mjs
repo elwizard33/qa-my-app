@@ -25,6 +25,14 @@ const rel = (abs) => relative(PLUGIN, abs).split("\\").join("/");
 const text = (abs) => readFileSync(abs, "utf8");
 const TEXT_FILES = FILES.filter((f) => /\.(md|mjs|json|html|txt)$/.test(f) || f.endsWith("LICENSE"));
 
+// Content of a browser-agent template: the code block under "## <name>" in skills/init/browser-agents.md.
+function template(name) {
+  const body = text(join(PLUGIN, "skills", "init", "browser-agents.md"));
+  const m = body.match(new RegExp("^## " + name + "\\n[\\s\\S]*?^(`{4,})markdown\\n([\\s\\S]*?)^\\1\\n", "m"));
+  assert.ok(m, "template block for " + name);
+  return m[2];
+}
+
 describe("directory policy: no local code that runs by itself", () => {
   test("ships no hooks", () => {
     assert.equal(existsSync(join(PLUGIN, "hooks")), false);
@@ -97,8 +105,8 @@ describe("directory policy: no credential handling", () => {
   });
 
   test("browser agents read loginState, and init writes per-role agents with --storage-state", () => {
-    for (const a of ["qa-page-analyzer.md", "qa-test-runner.md"]) {
-      assert.match(text(join(PLUGIN, "agents", a)), /settings\.loginState/);
+    for (const a of ["qa-page-analyzer", "qa-test-runner"]) {
+      assert.match(template(a), /settings\.loginState/);
     }
     const init = text(join(PLUGIN, "skills", "init", "SKILL.md"));
     assert.match(init, /"--isolated", "--storage-state"/);
@@ -216,14 +224,14 @@ describe("journeys: agent wiring", () => {
   });
 
   test("the analyzer reports the two journey link hints", () => {
-    const a = text(join(PLUGIN, "agents", "qa-page-analyzer.md"));
+    const a = template("qa-page-analyzer");
     assert.match(a, /"onSuccess"/);
     assert.match(a, /"rowLink"/);
   });
 });
 
 describe("journeys: runner and task data", () => {
-  const runner = () => text(join(PLUGIN, "agents", "qa-test-runner.md"));
+  const runner = () => template("qa-test-runner");
 
   test("the runner has a journey mode with dependency, cleanup and tag rules", () => {
     const r = runner();
@@ -365,7 +373,7 @@ describe("journeys: running skills", () => {
 
 describe("journeys: final review fixes", () => {
   const skill = (s) => text(join(PLUGIN, "skills", s, "SKILL.md"));
-  const agent = (a) => text(join(PLUGIN, "agents", `${a}.md`));
+  const agent = (a) => (/^qa-/.test(a) ? template(a) : text(join(PLUGIN, "agents", `${a}.md`)));
 
   test("the spot-check contract exempts dependency-BLOCKED journey stages from image evidence", () => {
     const c = agent("result-reviewer");
@@ -426,7 +434,7 @@ describe("journeys: final review fixes", () => {
 
 describe("journeys: re-review residual fixes", () => {
   const skill = (s) => text(join(PLUGIN, "skills", s, "SKILL.md"));
-  const agent = (a) => text(join(PLUGIN, "agents", `${a}.md`));
+  const agent = (a) => (/^qa-/.test(a) ? template(a) : text(join(PLUGIN, "agents", `${a}.md`)));
 
   test("the journey question is asked once: an empty journeys array records a run with nothing written", () => {
     const i = skill("init");
@@ -454,5 +462,25 @@ describe("journeys: re-review residual fixes", () => {
 
   test("verify shows the max journeys setting", () => {
     assert.match(skill("verify"), /\| Max user journeys \| `\$\{user_config\.max_journeys\}` \|/);
+  });
+});
+
+describe("directory policy: browser agents ship as templates in a reference file", () => {
+  const ref = join(PLUGIN, "skills", "init", "browser-agents.md");
+  test("no browser-agent file sits in plugin/agents", () => {
+    assert.equal(existsSync(join(PLUGIN, "agents", "qa-page-analyzer.md")), false);
+    assert.equal(existsSync(join(PLUGIN, "agents", "qa-test-runner.md")), false);
+  });
+  test("the reference file holds exactly the two templates", () => {
+    const body = text(ref);
+    const blocks = [...body.matchAll(/^`{4,}markdown\n---\nname: ([a-z-]+)\n/gm)].map((m) => m[1]);
+    assert.deepEqual(blocks, ["qa-page-analyzer", "qa-test-runner"]);
+    assert.match(body, /Write to: \.claude\/agents\/qa-page-analyzer\.md/);
+    assert.match(body, /Write to: \.claude\/agents\/qa-test-runner\.md/);
+    assert.match(body, /@playwright\/mcp@\d+\.\d+\.\d+/);
+  });
+  test("no shipped file points at the old template paths", () => {
+    const hits = TEXT_FILES.filter((f) => /agents\/qa-(page-analyzer|test-runner)\.md/.test(text(f).replace(/\.claude\/agents\/qa-(page-analyzer|test-runner)[a-z<>-]*\.md/g, "")));
+    assert.deepEqual(hits.map(rel), []);
   });
 });

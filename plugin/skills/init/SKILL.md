@@ -50,10 +50,10 @@ Before anything else, install the two browser-driving agents into `.claude/agent
 mkdir -p .claude/agents
 ```
 
-For each of the two template files, check whether the project-level copy already exists. If it does not, read the template from the plugin directory and write it to the project:
+For each of the two browser agents, check whether the project-level copy already exists. If it does not, read the templates and write it to the project: Read `${CLAUDE_PLUGIN_ROOT}/skills/init/browser-agents.md`; for each of its two sections take the content inside the code block (without the fence lines) as the template and write it to the section's "Write to" path:
 
-- Read `${CLAUDE_PLUGIN_ROOT}/agents/qa-page-analyzer.md` → write to `.claude/agents/qa-page-analyzer.md`
-- Read `${CLAUDE_PLUGIN_ROOT}/agents/qa-test-runner.md` → write to `.claude/agents/qa-test-runner.md`
+- `## qa-page-analyzer` → `.claude/agents/qa-page-analyzer.md`
+- `## qa-test-runner` → `.claude/agents/qa-test-runner.md`
 
 If either file already exists (e.g. the user has customised it), leave it unchanged.
 
@@ -108,8 +108,8 @@ Run this phase only when `${user_config.auth_mode}` is `per-role`. QA My App nev
    ```
 4. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs" --json` and keep the result.
 5. **Write one browser-agent pair per saved-login role.** Only when `${user_config.browser_engine}` is `playwright` (or empty). For every role whose `authMode` is `storage-state`:
-   - If `.claude/agents/qa-page-analyzer-<slug>.md` does not exist (`<slug>` is the role's `slug` from step 4), read `${CLAUDE_PLUGIN_ROOT}/agents/qa-page-analyzer.md` and write it there with exactly three changes: the `name:` line becomes `name: qa-page-analyzer-<slug>`; append ` Signed in as role <role> from a saved login.` to the end of the `description:` value; the `args:` line becomes `      args: ["-y", "@playwright/mcp@0.0.78", "--isolated", "--storage-state", "<storageStatePath>"]` with the role's `storageStatePath` exactly as written in the map.
-   - Do the same for `qa-test-runner` → `.claude/agents/qa-test-runner-<slug>.md`.
+   - If `.claude/agents/qa-page-analyzer-<slug>.md` does not exist (`<slug>` is the role's `slug` from step 4), take the `## qa-page-analyzer` template from `${CLAUDE_PLUGIN_ROOT}/skills/init/browser-agents.md` (the content inside its code block) and write it there with exactly three changes: the `name:` line becomes `name: qa-page-analyzer-<slug>`; append ` Signed in as role <role> from a saved login.` to the end of the `description:` value; the `args:` line becomes `      args: ["-y", "@playwright/mcp@0.0.78", "--isolated", "--storage-state", "<storageStatePath>"]` with the role's `storageStatePath` exactly as written in the map.
+   - Do the same for the `## qa-test-runner` template → `.claude/agents/qa-test-runner-<slug>.md`.
    - Leave existing files unchanged. Skip a role whose `reason` says its name gives the same agent name as another role.
    If the engine is `chrome-devtools`, write no per-role agents and tell the user once: "Logged-in testing needs the Playwright engine; protected pages will be reported BLOCKED on chrome-devtools."
 6. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/auth-resolve.mjs"` and show its output. For each `✗` role, tell the user to log in to the app as that role and save the browser's storage state to the listed path, following Playwright's authentication guide: https://playwright.dev/docs/auth. Never ask for a password. If the user pastes one, say it is not used and is not stored.

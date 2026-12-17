@@ -138,7 +138,7 @@ The first updates `QA-tests/results/history.json`, `QA-tests/results/latest.json
 Print the runner's single-line JSON summary plus the absolute paths to both `result.md` and `report.html`.
 
 ## Result schema (enforced by the runner)
-See [`agents/qa-test-runner.md`](../../agents/qa-test-runner.md) for the full result.md template. Highlights:
+See the `## qa-test-runner` template in [`browser-agents.md`](../init/browser-agents.md) for the full result.md template. Highlights:
 - `| Result | PASS / FAIL |` machine-parseable header table.
 - One `### TC-NN:` section per test case from the task file.
 - Screenshots embedded inline with Markdown image syntax, one per step, named `TCNN-step` with the png file extension — never a table.

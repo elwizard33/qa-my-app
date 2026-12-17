@@ -6,6 +6,14 @@ import { project, run, runJson, SCRIPTS } from "./helpers.mjs";
 
 const AUTH = "QA-tests/.qa-catalog/auth.local.json";
 
+// The runner template now lives in a code block of skills/init/browser-agents.md.
+function runnerTemplate() {
+  const body = readFileSync(join(SCRIPTS, "..", "skills", "init", "browser-agents.md"), "utf8");
+  const m = body.match(/^## qa-test-runner\n[\s\S]*?^(`{4,})markdown\n([\s\S]*?)^\1\n/m);
+  if (!m) throw new Error("qa-test-runner template block not found");
+  return m[2];
+}
+
 describe("status.mjs (v2)", () => {
   test("reports per-role agents and resolver reasons without reading env", () => {
     const p = project();
@@ -77,7 +85,7 @@ describe("status.mjs (v2)", () => {
       version: 2,
       roles: { admin: { authMode: "storage-state", storageStatePath: "QA-tests/.qa-catalog/state/admin.json" } },
     });
-    const tpl = readFileSync(join(SCRIPTS, "..", "agents", "qa-test-runner.md"), "utf8");
+    const tpl = runnerTemplate();
     assert.match(tpl, /--storage-state/, "template prose should mention the flag");
     p.file(".claude/agents/qa-test-runner-admin.md", tpl.replace(/^name: qa-test-runner$/m, "name: qa-test-runner-admin"));
     const { json } = runJson("status.mjs", ["--json"], { cwd: p.dir });
@@ -93,7 +101,7 @@ describe("status.mjs (v2)", () => {
       version: 2,
       roles: { admin: { authMode: "storage-state", storageStatePath: "QA-tests/.qa-catalog/state/admin.json" } },
     });
-    const tpl = readFileSync(join(SCRIPTS, "..", "agents", "qa-test-runner.md"), "utf8")
+    const tpl = runnerTemplate()
       .replace(/^name: qa-test-runner$/m, "name: qa-test-runner-admin")
       .replace(
         /^(\s*)args: \["-y", "@playwright\/mcp@0\.0\.78"\]$/m,
