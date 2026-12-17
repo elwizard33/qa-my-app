@@ -3,14 +3,14 @@ description: Verify the work in flight — test only what changed. Resolves scop
 when_to_use: |
   Use right after making a change to confirm it works, to test a specific page or ticket end-to-end, or to verify a PR before pushing. Trigger phrases include "verify this", "test what I changed", "does my change work", "verify the ticket", "test this page now", "check my PR", "verify PROJ-123", and "test the form I just built".
 argument-hint: "[ticket-id | route | path | --branch [base] | --staged]"
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/change-scope.mjs" *), Bash(git rev-parse *), Bash(claude mcp list *), Bash(mkdir -p *), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(git rev-parse *), Bash(claude mcp list *), Bash(mkdir -p *), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer), Agent(qa-my-app:journey-author)
 ---
 
 # /qa-my-app:verify — Test what changed (or what a ticket asks for)
 
 ## Gather context first
 1. **Catalog present** — Glob `QA-tests/catalog.json`. A match means `YES`, otherwise `NO`.
-2. **Change scope** — run `node "${CLAUDE_PLUGIN_ROOT}/scripts/change-scope.mjs"` with Bash. If it fails, use `{"error":"no-catalog"}`.
+2. **Change scope** — if the catalog is present, Read `${CLAUDE_PLUGIN_ROOT}/skills/verify/change-scope.md` and follow it with the **default** source (everything dirty against `HEAD`); keep its JSON as `Change scope`. If the catalog is absent, use `{"error":"no-catalog"}`.
 3. **Current branch** — run `git rev-parse --abbrev-ref HEAD` with Bash.
 4. **Connected MCP servers** — run `claude mcp list` with Bash. If it fails, treat the list as empty.
 5. **Filter argument** — `$ARGUMENTS`.
@@ -91,14 +91,14 @@ Interpret `$ARGUMENTS`:
   1. If a Jira/GitHub/Azure DevOps MCP is connected (see `Connected MCP servers`), fetch the ticket and extract its **acceptance criteria** and any route/page names it references. Hold the criteria as `acceptanceCriteria` (a string list).
   2. Map referenced pages → catalog routes. If the ticket doesn't name pages, fall back to the working-tree change scope and attach the criteria to those routes.
   3. If no tracker MCP is connected, tell the user how to connect one (`/qa-my-app:init` Phase 1 prints the commands) and fall back to change-scope for this run.
-- **`--branch [base]`** → run `node "${CLAUDE_PLUGIN_ROOT}/scripts/change-scope.mjs" --branch <base>`; scope = everything different from `<base>` (default: repo main). The "verify my whole PR" path.
-- **`--staged`** → `change-scope.mjs --staged`; only staged files.
+- **`--branch [base]`** → follow `${CLAUDE_PLUGIN_ROOT}/skills/verify/change-scope.md` with the **branch** source and `<base>`; scope = everything different from `<base>` (default: repo main). The "verify my whole PR" path.
+- **`--staged`** → follow the change-scope procedure with the **staged** source; only staged files.
 - **A route path** (starts with `/`) → exactly that route's tasks.
-- **A file path** → `change-scope.mjs --files <path>`; the routes that file backs.
+- **A file path** → follow the change-scope procedure with the **files** source `<path>`; the routes that file backs.
 
-If scope resolution yields **no routes**, say so plainly and stop (offer `/qa-my-app:run-all` for a full run) — unless `affectedJourneys` is non-empty and `${user_config.max_journeys}` is greater than `0` (a changed file that only a journey lists): then skip Phase 1 steps 1–2 and continue with just those journeys (rewrite them in Phase 1 step 3, then run them). If `change-scope.mjs` reports `unmatched` files that look like UI source, mention them — they may be new routes the catalog hasn't seen, in which case suggest `/qa-my-app:sync` first.
+If scope resolution yields **no routes**, say so plainly and stop (offer `/qa-my-app:run-all` for a full run) — unless `affectedJourneys` is non-empty and `${user_config.max_journeys}` is greater than `0` (a changed file that only a journey lists): then skip Phase 1 steps 1–2 and continue with just those journeys (rewrite them in Phase 1 step 3, then run them). If the change-scope result reports `unmatched` files that look like UI source, mention them — they may be new routes the catalog hasn't seen, in which case suggest `/qa-my-app:sync` first.
 
-Print the resolved scope back to the user before doing work: the routes, their existing tasks, and (if any) the acceptance criteria. Also list the journeys in scope (when `${user_config.max_journeys}` is `0`, journeys are disabled: list none and collect only task ids): `affectedJourneys` from `change-scope.mjs`, plus any journey whose `routes` include a route you added from the conversation or the ticket.
+Print the resolved scope back to the user before doing work: the routes, their existing tasks, and (if any) the acceptance criteria. Also list the journeys in scope (when `${user_config.max_journeys}` is `0`, journeys are disabled: list none and collect only task ids): `affectedJourneys` from the change-scope result, plus any journey whose `routes` include a route you added from the conversation or the ticket.
 
 ### Phase 1 — Refresh the affected tasks
 

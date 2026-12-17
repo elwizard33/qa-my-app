@@ -72,9 +72,9 @@ describe("directory policy: no inline shell", () => {
 });
 
 describe("directory policy: no remote browser engine", () => {
-  test("no stagehand or browserbase text outside status.mjs", () => {
+  test("no stagehand or browserbase text outside the status skill and status.mjs", () => {
     const hits = TEXT_FILES.filter(
-      (f) => rel(f) !== "scripts/status.mjs" && /stagehand|browserbase/i.test(text(f)),
+      (f) => rel(f) !== "scripts/status.mjs" && rel(f) !== "skills/status/SKILL.md" && /stagehand|browserbase/i.test(text(f)),
     );
     assert.deepEqual(hits.map(rel), []);
   });
@@ -538,4 +538,16 @@ describe("directory policy: dispatch block wiring", () => {
       }
     });
   }
+});
+
+describe("directory policy: change scope and status are instructions", () => {
+  test("change-scope procedure exists with the required sections", () => {
+    const body = text(join(PLUGIN, "skills/verify/change-scope.md"));
+    for (const h of ["## Inputs", "## Steps", "## Output"]) assert.ok(body.includes(h));
+    assert.match(body, /affectedJourneys/);
+  });
+  test("no Markdown file in plugin/ names a plugin script", () => {
+    const hits = TEXT_FILES.filter((f) => f.endsWith(".md") && /scripts\/[a-z-]+\.mjs|CLAUDE_PLUGIN_ROOT\}\/scripts/.test(text(f)));
+    assert.deepEqual(hits.map(rel), []);
+  });
 });
