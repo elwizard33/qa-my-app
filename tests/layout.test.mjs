@@ -28,13 +28,13 @@ test("plugin lives in plugin/ and the marketplace points at it", () => {
   assert.equal(mp.plugins[0].source, "./plugin");
 });
 
-test("versions agree at 3.0.0 and CI runs the directory profile", () => {
+test("versions agree at 2.1.0 and CI runs the directory profile", () => {
   const plugin = JSON.parse(readFileSync(join(ROOT, "plugin", ".claude-plugin", "plugin.json"), "utf8"));
   const mp = JSON.parse(readFileSync(join(ROOT, ".claude-plugin", "marketplace.json"), "utf8"));
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-  assert.equal(plugin.version, "3.0.0");
-  assert.equal(mp.version, "3.0.0");
-  assert.equal(pkg.version, "3.0.0");
+  assert.equal(plugin.version, "2.1.0");
+  assert.equal(mp.version, "2.1.0");
+  assert.equal(pkg.version, "2.1.0");
   const ci = readFileSync(join(ROOT, ".github", "workflows", "validate.yml"), "utf8");
   assert.match(ci, /plugin validate \.\/plugin --profile directory/);
   const changelog = readFileSync(join(ROOT, "CHANGELOG.md"), "utf8");
@@ -42,15 +42,15 @@ test("versions agree at 3.0.0 and CI runs the directory profile", () => {
   assert.match(changelog, /### Migration/);
 });
 
-test("the 3.0.0 release is documented", () => {
+test("the 2.1.0 release is documented", () => {
   const changelog = readFileSync(join(ROOT, "CHANGELOG.md"), "utf8");
-  const start = changelog.indexOf("## [3.0.0]");
-  assert.ok(start >= 0, "CHANGELOG has a 3.0.0 heading");
+  const start = changelog.indexOf("## [2.1.0]");
+  assert.ok(start >= 0, "CHANGELOG has a 2.1.0 heading");
   const end = changelog.indexOf("## [2.0.0]");
-  assert.ok(end > start, "3.0.0 sits above 2.0.0");
+  assert.ok(end > start, "2.1.0 sits above 2.0.0");
   const entry = changelog.slice(start, end);
   for (const heading of ["### Removed", "### Changed", "### Added", "### Migration"]) {
-    assert.ok(entry.includes(heading), `3.0.0 entry has ${heading}`);
+    assert.ok(entry.includes(heading), `2.1.0 entry has ${heading}`);
   }
   const readme = readFileSync(join(ROOT, "README.md"), "utf8");
   assert.match(readme, /badge\/version-3\.0\.0-blue/);

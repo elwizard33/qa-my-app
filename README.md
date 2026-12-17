@@ -9,7 +9,7 @@
 [![plugin validate --strict](https://img.shields.io/badge/plugin%20validate-strict-success)](https://code.claude.com/docs/en/plugins-reference)
 [![tests](https://img.shields.io/badge/tests-85%20passing-success)](tests/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-3.0.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue)](CHANGELOG.md)
 
 > ### Your code changes. Your QA follows.
 >
@@ -714,7 +714,7 @@ MIT
 
 ## Status
 
-- **Version:** [3.0.0](CHANGELOG.md) — pinned, bumped on every release.
+- **Version:** [2.1.0](CHANGELOG.md) — pinned, bumped on every release.
 - **CI:** strict-validated on every push and PR (see the [Validate plugin](https://github.com/elwizard33/qa-my-app/actions/workflows/validate.yml) workflow).
 - **Audits:** 11 enterprise-hardening passes against the Claude Code docs + most-installed community plugins. See [docs/AUDIT.md](docs/AUDIT.md) for the running log — every finding has a stable `F-NNN` id.
 - **Roadmap:** track new findings + deferred work in the [audit log](docs/AUDIT.md) (deferred items carry the ⚠️ Open status).

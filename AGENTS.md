@@ -33,7 +33,7 @@
 4. **Path portability.** Every reference from a skill to a procedure file uses `${CLAUDE_PLUGIN_ROOT}/skills/<owner>/<file>.md`. No absolute paths.
 5. **No hooks.** Hooks of any type are refused for non-Verified organizations. Do not add `hooks/` or a `hooks` key.
 6. **No credentials.** No `sensitive` userConfig, no passwords, no API keys, no env-var secrets. Logged-in testing uses saved storage-state files only.
-7. **Pinned `version` in `plugin.json` → bump on every release + update `CHANGELOG.md`.** Users only get updates on bump per [plugin-marketplaces → Version resolution](https://code.claude.com/docs/en/plugin-marketplaces#version-resolution).
+7. **Pinned `version` in `plugin.json` → bump on every release + update `CHANGELOG.md`.** **Never bump the major version unless the maintainer asks for it in so many words** — default to a patch or minor bump even when behaviour changes, and name the proposed version before changing it. Users only get updates on bump per [plugin-marketplaces → Version resolution](https://code.claude.com/docs/en/plugin-marketplaces#version-resolution).
 8. **CI is the gate.** `claude plugin validate . --strict`, `claude plugin validate ./plugin/.claude-plugin/plugin.json --strict`, `claude plugin validate ./plugin --profile directory`, `node --test tests/*.test.mjs`, plus `node --check` on the repo's dev tools and tests (`tools/*.mjs`, `tests/*.mjs`). All must pass.
 9. **GitHub Actions pinned by commit SHA** with a `# v…` version comment for readability.
 

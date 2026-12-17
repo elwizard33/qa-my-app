@@ -4,7 +4,7 @@
 > record of what was intended versus what landed. Technical findings and audit
 > history live in [AUDIT.md](AUDIT.md) — this file is about *direction*.
 
-> **Since v3.0.0 the plugin ships no scripts** — only Markdown, JSON and PNG files. Where a stage below says "script" or `.mjs`, read it as a written procedure under `plugin/skills/` that a skill follows (for example `plugin/skills/verify/change-scope.md` and `plugin/skills/sync/drift.md` today), and as the "tests" those stages ask for, guard tests over the procedure's structure. The stage specs below are kept as written when they were planned.
+> **Since v2.1.0 the plugin ships no scripts** — only Markdown, JSON and PNG files. Where a stage below says "script" or `.mjs`, read it as a written procedure under `plugin/skills/` that a skill follows (for example `plugin/skills/verify/change-scope.md` and `plugin/skills/sync/drift.md` today), and as the "tests" those stages ask for, guard tests over the procedure's structure. The stage specs below are kept as written when they were planned.
 
 > **Since v2.0.0 the plugin ships no hooks** (directory policy for non-Verified organizations). Any stage below that relies on a hook must instead run on demand (a skill step or the user's own git pre-commit snippet). Plugin files now live under `plugin/` (`plugin/.claude-plugin/plugin.json`, `plugin/agents/`, `plugin/skills/`).
 

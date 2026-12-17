@@ -47,7 +47,7 @@ With no git: `"commit": null` and `"dirtyAtBaseline": []`.
 ### Steps
 
 1. Read `QA-tests/catalog.json` with `limit: 1`. If the Read fails with a "file does not exist" error, the report is `{"error":"no-catalog"}`; stop.
-2. Read `QA-tests/.qa-catalog/baseline.json` with `limit: 1`. If it does not exist (a catalog written before v3 has none), the report is `"baseline": "missing"` with empty `stale`, `removed` and `added`; skip to step 7.
+2. Read `QA-tests/.qa-catalog/baseline.json` with `limit: 1`. If it does not exist (a catalog written before 2.1.0 has none), the report is `"baseline": "missing"` with empty `stale`, `removed` and `added`; skip to step 7.
 3. Read both files. If `baseline.json` cannot be parsed, treat it as missing (step 2). If its `commit` is `null`, the report is `"baseline": "no-git"` with empty lists; skip to step 7.
 4. Run `git diff --name-only <commit>` with Bash. Then run `git status --porcelain` with Bash (for a rename `old -> new`, use both paths). Paths in `git status --porcelain` output wrapped in double quotes are unquoted, and their backslash escapes resolved, before comparing; for a rename line `R  old -> new` both names count as changed. If either command fails (for example the commit no longer exists after a history rewrite), treat the baseline as `"no-git"` and skip to step 7.
 5. **Stale** — the entries of the baseline `files` that appear in either command's output or in `dirtyAtBaseline`. For each catalog route that has that `sourceFile`, report `{ "path": "<route path>", "sourceFile": "<file>" }` — one entry per route, so several routes sharing a `sourceFile` each get an entry. A stale file that is no route's `sourceFile` (a layout or shared file) produces no entry.

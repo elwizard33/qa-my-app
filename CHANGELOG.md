@@ -6,7 +6,7 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
-## [3.0.0] — 2026-12-16
+## [2.1.0] — 2026-12-16
 
 The plugin now ships only Markdown, JSON and PNG files, so it passes the Claude plugin directory's rules for organizations that are not Verified (the 2.0.0 submission was refused a second time; see docs/AUDIT.md Pass 11). Everything 2.0.0 did still works except the HTML dashboard. The checks that used to be Node scripts are now written procedures that Claude follows, so they are exact in wording but no longer exact code.
 
@@ -223,4 +223,4 @@ plugin marketplace.
 - 19 `userConfig` knobs (dev URL, parallelism, browser engine, browser channel, headless, settle ms, auth, roles, task depth, exclude globs).
 
 [0.1.0]: https://github.com/elwizard33/qa-my-app/releases/tag/v0.1.0
-[3.0.0]: https://github.com/elwizard33/qa-my-app/compare/v2.0.0...v3.0.0
+[2.1.0]: https://github.com/elwizard33/qa-my-app/compare/v2.0.0...v2.1.0

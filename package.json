@@ -1,6 +1,6 @@
 {
   "name": "qa-my-app",
-  "version": "3.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Dev-only manifest for the QA My App plugin's test suite. The plugin itself ships no dependencies and is not an npm package.",
   "license": "MIT",
