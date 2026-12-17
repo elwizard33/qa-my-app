@@ -523,3 +523,19 @@ describe("directory policy: run tags, index and report are procedures", () => {
     assert.deepEqual(hits.map(rel), []);
   });
 });
+
+describe("directory policy: dispatch block wiring", () => {
+  for (const skill of ["init", "run", "run-all", "verify", "scan", "sync"]) {
+    test(`${skill} can read the procedures and points at both`, () => {
+      const body = text(join(PLUGIN, "skills", skill, "SKILL.md"));
+      const line = body.split("\n").find((l) => l.startsWith("allowed-tools:")) || "";
+      for (const tool of ["Read", "Grep", "Glob"]) {
+        assert.ok(new RegExp(`(^|[ ,:])${tool}(,|$)`).test(line), `${skill} allowed-tools lacks ${tool}`);
+      }
+      for (const p of ["skills/init/login-map.md", "skills/run/result-check.md"]) {
+        assert.ok(body.includes("${CLAUDE_PLUGIN_ROOT}/" + p), `${skill} does not reference ${p}`);
+        assert.ok(existsSync(join(PLUGIN, p)), `${p} missing`);
+      }
+    });
+  }
+});
