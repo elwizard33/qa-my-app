@@ -46,9 +46,7 @@ Resolve the effective dev URL in this order: `$ARGUMENTS` → `${user_config.dev
 
 Before anything else, install the two browser-driving agents into `.claude/agents/` so every subsequent parallel spawn gets its own isolated browser process. These agents declare `mcpServers` inline — a capability that is blocked on plugin-shipped agents but fully supported in project-level agents.
 
-```bash
-mkdir -p .claude/agents
-```
+The Write tool creates missing folders; do not run mkdir.
 
 For each of the two browser agents, check whether the project-level copy already exists. If it does not, read the templates and write it to the project: Read `${CLAUDE_PLUGIN_ROOT}/skills/init/browser-agents.md`; for each of its two sections take the content inside the code block (without the fence lines) as the template and write it to the section's "Write to" path:
 
@@ -89,7 +87,7 @@ The capability map for both engines is inlined in each browser agent template.
 
 Run this phase only when `${user_config.auth_mode}` is `per-role`. QA My App never handles passwords: each protected role uses a Playwright storage-state file (cookies + localStorage) that the user saves after logging in themselves, and that role's browser agents load it when their browser starts.
 
-1. Create the folder `QA-tests/.qa-catalog/state` (`mkdir -p QA-tests/.qa-catalog/state`).
+1. The folder `QA-tests/.qa-catalog/state` needs no separate step: the Write tool creates missing folders; do not run mkdir.
 2. **Only if** `QA-tests/.qa-catalog/auth.local.json` does not exist, write a map built from `${user_config.available_roles}` plus `${user_config.default_role}` and `anonymous`. `anonymous` gets `{ "authMode": "none" }`; every other role gets a `storage-state` entry whose path is `QA-tests/.qa-catalog/state/<role>.json`:
    ```json
    {
@@ -172,9 +170,9 @@ Spawn the **`route-discoverer`** subagent (single instance) with the framework J
 It returns a rich JSON array (path, sourceFile, requiresAuth, rolesAllowed, guards, httpMethods, dynamicParams, layoutChain, featureFlags).
 
 ### Phase 3 — Analyze pages (parallel, isolated browser processes)
-Run **`qa-page-analyzer`** subagents in concurrent batches of `${user_config.parallel_agents}`. Each spawn starts its own Playwright process — no shared state, no coordination needed.
+Run **`qa-page-analyzer`** subagents in concurrent batches of `${user_config.parallel_agents}`. Each spawn starts its own Playwright process — no shared state, no coordination needed. Before the first analyzer spawn, Write `QA-tests/.qa-catalog/analyses/.gitkeep` (a single newline) so the screenshot folder exists; the Write tool creates missing folders, do not run mkdir.
 
-**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by a single `-`, leading and trailing `-` stripped, and `role` when nothing is left.
 1. **Role.** For a task or journey: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
 2. **Anonymous role** → `<base>`, `loginState` `"none"`.
 3. **`${user_config.browser_engine}` is `chrome-devtools`** (role not anonymous) → **Fallback** with note `logged-in testing needs browser_engine: playwright` and `DEF-needs-playwright-<slug>`.
@@ -280,13 +278,13 @@ Skip this phase when `${user_config.max_journeys}` is `0`. Otherwise, first writ
 5. **Record.** In init and scan, set the top-level `journeys` array of `QA-tests/catalog.json` to the returned entries; sync appends them to the existing array instead (see `/qa-my-app:sync` Phase 3.5). Add a **Journeys** table to `QA-tests/catalog.md` with the columns: Id • Title • Role • Routes • Creates data. Entries with a `skipped` reason are not stored in the catalog — tell the user each one with its reason. Whenever this phase runs and ends with no journey written (the user chose **Skip journeys**, nothing was proposed, or every entry came back skipped), record `"journeys": []` in init and scan (in sync, see its Phase 3.5), so the question is asked only once. Omit the key only when this phase is skipped because `${user_config.max_journeys}` is `0`.
 
 ### Phase 5 — Write catalog
-After all tasks are authored, finalize (and overwrite) the catalog files. `catalog.json` keeps the `journeys` array recorded in Phase 4.5. Write:
+After all tasks are authored, finalize (and overwrite) the catalog files. `catalog.json` keeps the `journeys` array recorded in Phase 4.5. For `generatedAt` (the current UTC time), run `date -u +%Y-%m-%dT%H:%M:%SZ` with Bash (on its own, nothing else on the line) and use its output; only if the command is refused or fails, say so and leave the previous value or ask the user, never invent a time. Write:
 
 1. `QA-tests/catalog.json` — machine-readable index. Schema:
    ```json
    {
      "version": 3,
-     "generatedAt": "<ISO-8601>",
+     "generatedAt": "<current UTC time>",
      "framework": "<from detection>",
      "devUrl": "<used>",
      "stack": {
@@ -345,7 +343,7 @@ After all tasks are authored, finalize (and overwrite) the catalog files. `catal
    The `stack` block is sourced verbatim from the `detect-stack.md` descriptor. The `integrations` block records the Phase 0 selection so the test-runner can later file defects against the chosen tracker via its MCP. The `auth` block holds **no secrets** — `rolesUsed` is the distinct set of `rolesAllowed` across all routes (plus `defaultRole`), and `rolesConfigured` is the `rolesResolved` list from the login map JSON. It lets `/qa-my-app:status` report which roles still need a saved login. The `journeys` array is optional — it holds exactly what `journey-author` returned in Phase 4.5, is `[]` when the phase ran but no journey was written, and is absent only when the phase was skipped because `max_journeys` is `0`.
 2. `QA-tests/catalog.md` — human-readable table grouped by route, with columns: Path • Auth • Roles • Tasks. Followed by the Journeys table from Phase 4.5.
 3. `QA-tests/routes/<slug>.md` — one file per route containing the raw Page Analysis (element inventory).
-4. `QA-tests/.qa-catalog/baseline.json` — Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` and follow its "Record the baseline" section, passing every analyzed source file (each route's `sourceFile` plus the layout and shared files the analyses list). Its result line goes into the Phase 6 receipt.
+4. `QA-tests/.qa-catalog/baseline.json` — Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` and follow its "Record the baseline" section, passing the sorted, de-duplicated list of every `catalog.routes[].sourceFile`. Its result line goes into the Phase 6 receipt.
 
 ### Phase 6 — Summary
 Print a **✓ checklist receipt** so the user can see exactly what was created, then the follow-up notes. Use the real numbers from this run (substitute the bracketed values):

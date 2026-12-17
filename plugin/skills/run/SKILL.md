@@ -26,13 +26,13 @@ allowed-tools: Read, Grep, Glob
 Locate the task file matching `$ARGUMENTS`. If none found, list available task and journey ids and stop.
 
 ### Phase 1 — Prepare run directory
-1. Generate `runId` as a UTC ISO-8601 timestamp with `:` replaced by `-` (example: `2026-05-28T14-22-11Z`).
-2. Resolve `runDir = QA-tests/results/runs/<runId>/<taskId>` and create it (`mkdir -p`).
+1. Get the time: Run `date -u +%Y-%m-%dT%H:%M:%SZ` with Bash (on its own, nothing else on the line) and use its output as `startedAt`. `runId` is that value with the colons replaced by hyphens (shape `YYYY-MM-DDTHH-MM-SSZ`, example `2026-05-28T14-22-11Z`). Only if the command is refused or fails, derive the time from the latest run id or item time already on disk as `run/run-records.md` describes; never invent one.
+2. Resolve `runDir = QA-tests/results/runs/<runId>/<taskId>` (the Write tool creates missing folders; do not run mkdir).
 3. Write `QA-tests/results/runs/<runId>/run.json`:
    ```json
    {
      "runId": "<runId>",
-     "startedAt": "<ISO-8601>",
+     "startedAt": "<startedAt from step 1>",
      "filter": "$ARGUMENTS",
      "settingsSnapshot": { ...effective user_config values... },
      "tasks": [{ "taskId": "<id>", "taskFile": "<path>", "route": "<route>", "kind": "<task | journey>" }]
@@ -42,7 +42,7 @@ Locate the task file matching `$ARGUMENTS`. If none found, list available task a
 
 ### Phase 2 — Dispatch the runner
 
-**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by a single `-`, leading and trailing `-` stripped, and `role` when nothing is left.
 1. **Role.** For a task or journey: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
 2. **Anonymous role** → `<base>`, `loginState` `"none"`.
 3. **`${user_config.browser_engine}` is `chrome-devtools`** (role not anonymous) → **Fallback** with note `logged-in testing needs browser_engine: playwright` and `DEF-needs-playwright-<slug>`.

@@ -584,8 +584,45 @@ describe("directory policy: non-Verified file, tool and frontmatter rules", () =
     }
   });
   test("no code-era leftovers in shipped text", () => {
-    const hits = TEXT_FILES.filter((f) => /process\.env|\.mjs\b|model: inherit|templates\/report/.test(
-      rel(f) === "skills/init/browser-agents.md" ? text(f).replace(/model: inherit/g, "") : text(f)));
+    const hits = TEXT_FILES.filter((f) => /process\.env|\.mjs\b|model: inherit|templates\/report/.test(text(f)));
     assert.deepEqual(hits.map(rel), []);
+  });
+});
+
+describe("directory policy: references and manifests", () => {
+  const MD = FILES.filter((f) => f.endsWith(".md"));
+  test("every CLAUDE_PLUGIN_ROOT path in plugin Markdown resolves to a file", () => {
+    const missing = [];
+    for (const f of MD) {
+      for (const m of text(f).matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([A-Za-z0-9_./-]+)/g)) {
+        const p = m[1].replace(/[.,;:)]+$/, "");
+        if (!existsSync(join(PLUGIN, p)) || !statSync(join(PLUGIN, p)).isFile()) missing.push(`${rel(f)} -> ${p}`);
+      }
+    }
+    assert.deepEqual(missing, []);
+  });
+  test("procedure files and browser-agents.md carry no frontmatter", () => {
+    const procedures = [
+      "skills/init/detect-stack.md", "skills/init/login-map.md", "skills/init/browser-agents.md",
+      "skills/run/result-check.md", "skills/run/run-records.md", "skills/run/run-tag.md",
+      "skills/sync/drift.md", "skills/verify/change-scope.md",
+    ];
+    for (const p of procedures) {
+      assert.ok(existsSync(join(PLUGIN, p)), p);
+      assert.ok(!text(join(PLUGIN, p)).startsWith("---"), `${p} starts with ---`);
+    }
+  });
+  test("plugin.json uses only known keys and no sensitive option", () => {
+    const manifest = JSON.parse(text(join(PLUGIN, ".claude-plugin/plugin.json")));
+    const TOP = ["$schema", "name", "displayName", "description", "version", "author", "homepage", "repository", "license", "keywords", "agents", "userConfig"];
+    const ENTRY = ["type", "title", "description", "default", "min", "max", "multiple", "required", "options", "sensitive"];
+    for (const k of Object.keys(manifest)) assert.ok(TOP.includes(k), `top-level key ${k}`);
+    for (const [name, entry] of Object.entries(manifest.userConfig ?? {})) {
+      for (const k of Object.keys(entry)) assert.ok(ENTRY.includes(k), `userConfig.${name}.${k}`);
+      assert.notEqual(entry.sensitive, true, `userConfig.${name} is sensitive`);
+    }
+  });
+  test("no plugin Markdown tells Claude to run mkdir -p", () => {
+    assert.deepEqual(MD.filter((f) => text(f).includes("mkdir -p")).map(rel), []);
   });
 });

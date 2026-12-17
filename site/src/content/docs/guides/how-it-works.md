@@ -35,7 +35,7 @@ QA My App persists a `QA-tests/` directory:
 - **`routes/<route-slug>.md`** — raw Page Analysis JSON per route (element inventory).
 - **`tasks/T<NN>-<route-slug>-<flow-slug>.md`** — one task per significant user flow, enforced template.
 - **`journeys/J<NN>-<slug>.md`** — one multi-page user journey per file; listed under the `journeys` key of `catalog.json`.
-- **`.qa-catalog/baseline.json`** — the git commit the catalog was built at, plus the source files it covers. Drives drift detection.
+- **`.qa-catalog/baseline.json`** — the git commit the catalog was built at, plus the route source files it covers. Drives drift detection.
 
 Because tasks are uniform in shape, the orchestrator can fan them out across N runners with zero coordination overhead.
 
@@ -45,5 +45,5 @@ The plugin ships no hooks. Drift is reported on demand, by comparing the working
 
 | Command | Action |
 |---|---|
-| `/qa-my-app:status` | Read-only snapshot that lists the cataloged source files that changed or were removed since the baseline (drift is unknown with no git or no baseline). |
-| `/qa-my-app:sync` | Re-analyses only the routes whose source changed since the baseline. |
+| `/qa-my-app:status` | Read-only snapshot that lists the cataloged source files that changed or were removed since the baseline (drift is unknown with no baseline, and off when the project has no git). |
+| `/qa-my-app:sync` | Re-analyses only the routes whose source changed since the baseline, and picks up new route files. |

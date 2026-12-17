@@ -38,4 +38,4 @@ One line of JSON:
 
 `valid` is `false` when `issues` is not empty. The `issues` and `warnings` arrays hold the exact strings given in the steps above. When the check stops early (no folder, or `result.md` missing) the shapes are the ones in steps 1 and 2.
 
-Two script checks are not reproduced because Glob and Read cannot measure bytes: the "suspiciously small screenshot (under 1 KiB)" warning and the "all embedded screenshots are byte-identical" warning. The vision spot-check, which reads the images, covers blank and stale captures instead.
+Byte-size checks on screenshots are not done here, because Glob and Read cannot measure bytes. The vision spot-check, which reads the images, covers blank and stale captures instead.

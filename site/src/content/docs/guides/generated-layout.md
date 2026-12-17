@@ -38,7 +38,7 @@ QA-tests/
 │           └── T03-customers-edit/
 │               └── ...
 └── .qa-catalog/
-    ├── baseline.json                  # git commit + source files the catalog was built from
+    ├── baseline.json                  # git commit + route source files the catalog was built from
     └── backup-20251108-1530/          # created by /qa-my-app:scan before overwrite
 ```
 

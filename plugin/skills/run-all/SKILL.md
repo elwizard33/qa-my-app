@@ -64,7 +64,7 @@ Build the **work list** `tasks = [{ taskId, taskFile, route, kind, seq, status: 
 
 If the work list is empty, stop and tell the user nothing matched. If it has more than 999 items, stop and ask the user to narrow the filter (run tags support at most 999 items per run).
 
-**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by a single `-`, leading and trailing `-` stripped, and `role` when nothing is left.
 1. **Role.** For a task or journey: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
 2. **Anonymous role** → `<base>`, `loginState` `"none"`.
 3. **`${user_config.browser_engine}` is `chrome-devtools`** (role not anonymous) → **Fallback** with note `logged-in testing needs browser_engine: playwright` and `DEF-needs-playwright-<slug>`.
@@ -110,14 +110,14 @@ Run the dispatch block once here, before Phase 1, and keep the chosen agent and 
 
 ### Phase 1 — Prepare run directory + task-queue index
 
-1. `runId = <UTC ISO-8601 second precision, ':' replaced with '-'>` — e.g. `2026-05-28T14-22-11Z`.
+1. **Clock.** Run `date -u +%Y-%m-%dT%H:%M:%SZ` with Bash (on its own, nothing else on the line) and use its output as `startedAt`. `runId` is that value with the colons replaced by hyphens (shape `YYYY-MM-DDTHH-MM-SSZ`, e.g. `2026-05-28T14-22-11Z`). Wherever this skill says "the current time" below (queue `updatedAt`, item `startedAt` and `finishedAt`), run the same command again and use its output. Only if the command is refused or fails, fall back to the latest time already in `task-queue.json` as `run/run-records.md` describes; never invent one.
 2. `runRoot = QA-tests/results/runs/<runId>`.
-3. Create `<runRoot>/` and one subfolder per task: `<runRoot>/<taskId>/`.
+3. The run folder and one subfolder per task (`<runRoot>/<taskId>/`) are created when their first file is written: the Write tool creates missing folders; do not run mkdir.
 4. Write `<runRoot>/run.json` with run metadata (immutable for the rest of the run):
    ```json
    {
      "runId": "<runId>",
-     "startedAt": "<ISO-8601>",
+     "startedAt": "<startedAt from step 1>",
      "filter": "$ARGUMENTS or 'interactive'",
      "selectedRoutes": ["/customers", "/orders"],
      "settingsSnapshot": { /* the user_config values used */ },
@@ -129,7 +129,7 @@ Run the dispatch block once here, before Phase 1, and keep the chosen agent and 
    ```json
    {
      "runId": "<runId>",
-     "updatedAt": "<ISO-8601>",
+     "updatedAt": "<the current time>",
      "tasks": [
        {
          "taskId": "T01-customers-list",
@@ -172,7 +172,7 @@ Repeat:
 1. **Pick work.** Re-read `task-queue.json`. Collect the current wave's items with `status === "pending"`. If none of the current wave's items is pending and nothing is in flight: in Wave 1, move on to Wave 2 (an empty Wave 1 counts as finished); in Wave 2, exit the loop. Otherwise take up to `parallel_test_runners − inFlight` of them.
 
 2. **Mark dispatched.** For each picked task:
-   - Set `status = "dispatched"`, `attempt += 1`, `startedAt = <ISO-8601>`.
+   - Set `status = "dispatched"`, `attempt += 1`, `startedAt = <the current time>`.
    - Read `${CLAUDE_PLUGIN_ROOT}/skills/run/run-tag.md` and follow it with `runId` `<runId>`, `seq` `<seq>` and `attempt` `<attempt>`; append its `runTag` to the item's `runTags`.
    - Save `task-queue.json`.
 
@@ -204,7 +204,7 @@ Repeat:
 
 5. **Verify mechanically.** For each returned task:
    Read `${CLAUDE_PLUGIN_ROOT}/skills/run/result-check.md` and follow it for `<runRoot>/<taskId>`.
-   It returns a single-line JSON `{ taskId, valid, issues, warnings, parsed }` and is the authority on schema validity (header fields, `PASS|FAIL|BLOCKED` verdicts, screenshot resolution, defect ids). Trust its `valid` flag and `issues` — do not re-validate `result.md` yourself. Keep `warnings` (e.g. `PASS with console errors`, identical/blank captures) — it sets the vision depth in the next step.
+   It returns a single-line JSON `{ taskId, valid, issues, warnings, parsed }` and is the authority on schema validity (header fields, `PASS|FAIL|BLOCKED` verdicts, screenshot resolution, defect ids). Trust its `valid` flag and `issues` — do not re-validate `result.md` yourself. Keep `warnings` (e.g. `PASS with console errors`) — it sets the vision depth in the next step.
 
 6. **Vision spot-check the batch.** Mechanical verification proves the files exist; it cannot prove the pixels agree with the verdict. Apply the **Spot-check contract** in [`agents/result-reviewer.md`](../../agents/result-reviewer.md):
    - Image set per verified task: every screenshot referenced by a FAIL/BLOCKED TC section; for a PASS task, its last embedded screenshot; for any task whose step-5 JSON carried `warnings`, also its first embedded screenshot. For a journey (`| Kind | journey |`), use the contract's journey image set: each FAIL stage's screenshots, each attempted stage that ended BLOCKED, the last attempted stage's, and the Cleanup stage's when the file has one and it was attempted — a stage BLOCKED but not attempted (`depends on TC-NN`, missing Run data, an unusable run tag) and a result BLOCKED before any stage need no image and are never a mismatch.
@@ -213,7 +213,7 @@ Repeat:
    - A `mismatch` is handled exactly like an invalid result in step 7 below — including its `vision: <file> — <note>` lines in `verificationIssues`.
 
 7. **Update the queue:**
-   - **If valid AND vision confirmed** → set `status = "complete"`, copy `parsed.{result → verdict, tcCount, passCount, failCount, blockedCount, screenshotsOnDisk → screenshots, consoleErrors, networkFailures, defects}` onto the task entry, `finishedAt = <ISO-8601>`.
+   - **If valid AND vision confirmed** → set `status = "complete"`, copy `parsed.{result → verdict, tcCount, passCount, failCount, blockedCount, screenshotsOnDisk → screenshots, consoleErrors, networkFailures, defects}` onto the task entry, `finishedAt = <the current time>`.
    - **If invalid OR vision mismatch, AND `attempt < 2`** → set `status = "pending"`, record `verificationIssues = issues` plus any vision mismatch lines. The loop will pick it back up and re-dispatch it.
    - **If invalid OR vision mismatch, AND `attempt === 2`** → set `status = "failed-verification"`, `verdict = "BLOCKED"`, persist `verificationIssues` (mechanical + vision). The runner produced unparseable output or unconvincing evidence twice — that's a real defect and gets surfaced in the summary.
    - Save `task-queue.json` after every transition, **and immediately** follow *Write the run report* in `${CLAUDE_PLUGIN_ROOT}/skills/run/run-records.md` so `report.md` shows the new state.

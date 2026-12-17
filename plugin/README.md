@@ -24,23 +24,27 @@ It ships no scripts, no hooks and no remote servers, and sends nothing anywhere 
 
 ## Fewer permission prompts (optional)
 
-Claude Code asks before it writes under `QA-tests/` or runs a git command. To approve the routine ones once, add this to your project's own `.claude/settings.json`:
+Claude Code asks before it writes under `QA-tests/` or `.claude/agents/`, or runs a git or date command. To approve the routine ones once, add this to your project's own `.claude/settings.json`:
 
 ```json
 {
   "permissions": {
     "allow": [
-      "Write(QA-tests/**)",
       "Edit(QA-tests/**)",
-      "Bash(git status --porcelain)",
-      "Bash(git rev-parse HEAD)",
+      "Edit(.claude/agents/qa-*.md)",
+      "Bash(date -u *)",
+      "Bash(git status --porcelain*)",
+      "Bash(git rev-parse *)",
       "Bash(git diff --name-only *)",
       "Bash(git diff --cached --name-only)",
-      "Bash(git merge-base *)"
+      "Bash(git merge-base *)",
+      "Bash(git symbolic-ref *)"
     ]
   }
 }
 ```
+
+The Edit rules also cover writing new files in those places. Tracker setup commands (`claude mcp …`) are still asked each time, on purpose.
 
 The plugin itself pre-approves nothing beyond reading files, because the plugin directory requires that of organizations that aren't Verified.
 

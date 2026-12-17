@@ -27,6 +27,12 @@ The plugin now ships only Markdown, JSON and PNG files, so it passes the Claude 
 - **Browser agents are written from `skills/init/browser-agents.md`.** `/qa-my-app:init` and `/qa-my-app:sync` write `.claude/agents/qa-page-analyzer.md`, `qa-test-runner.md` and the per-role copies from the blocks in that file. Their content is unchanged.
 - **Plain frontmatter.** Skills and agents use single-line `key: value` frontmatter with documented keys only, and agents no longer set `model: inherit` (inheriting is the default).
 - `LICENSE` is now `plugin/LICENSE.md`.
+- **`/qa-my-app:sync` now detects new route files** (it never did before): it matches the stack's route-file patterns against the baseline and the catalog, minus your excluded globs.
+- **Run ids and timestamps come from a `date -u` command** that you approve (or allow in your settings); the plugin no longer guesses the time.
+- **`route-discoverer` no longer has the Bash tool.**
+- **A project without git** gets drift detection off, with its own notice, and uses `/qa-my-app:scan` to refresh; `/qa-my-app:sync` no longer asks about a baseline there.
+- **The baseline lists exactly the catalog's route source files** (no layout or shared files).
+- **No `mkdir`.** Skills rely on the Write tool creating missing folders.
 
 ### Added
 - **Guard tests** in `tests/directory-policy.test.mjs`: only `.md`, `.json` and `.png` files in `plugin/`, at most 500 KiB of text, `allowed-tools` exactly `Read, Grep, Glob`, frontmatter limited to documented single-line keys, no `process.env` or `.mjs` mentions, and the browser-agent templates holding exactly two blocks.

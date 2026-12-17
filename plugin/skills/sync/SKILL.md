@@ -8,9 +8,8 @@ allowed-tools: Read, Grep, Glob
 
 ## Gather context first
 1. **Catalog present** — Glob `QA-tests/catalog.json`. A match means `YES`, otherwise `NO`.
-2. **Drift report** — Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` and follow its "Drift report" section; keep the JSON it outputs (it is `{"error":"no-catalog"}` when there is no catalog).
-3. **Framework** — Read `${CLAUDE_PLUGIN_ROOT}/skills/init/detect-stack.md` and follow it; keep the JSON descriptor it outputs.
-4. **Recent changes** — run `git diff --name-only HEAD~5..HEAD` with Bash and keep at most the first 100 lines. If it fails (a young repo), use an empty list.
+2. **Framework** — Read `${CLAUDE_PLUGIN_ROOT}/skills/init/detect-stack.md` and follow it; keep the JSON descriptor it outputs.
+3. **Drift report** — Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` and follow its "Drift report" section, passing `routeGlobs` (the descriptor's `routeGlobs`) and `excludeGlobs` (`${user_config.exclude_globs}`); keep the JSON it outputs (it is `{"error":"no-catalog"}` when there is no catalog). Its `added` lists new route files.
 
 ## Runtime settings
 | Setting | Value |
@@ -28,10 +27,10 @@ allowed-tools: Read, Grep, Glob
 If `Catalog present` is `NO`, **stop** and tell the user to run `/qa-my-app:init` first. Check this before the pre-check below, so a project without a catalog is left untouched for init.
 
 **Browser-agent pre-check.** Always run this pre-check first, even when there is no drift — it is how this skill repairs missing or deleted browser agents. Each step only creates what is missing — never overwrite an existing file:
-1. If `.claude/agents/qa-page-analyzer.md` or `.claude/agents/qa-test-runner.md` is missing, run `mkdir -p .claude/agents`, Read `${CLAUDE_PLUGIN_ROOT}/skills/init/browser-agents.md`; for each missing file take the content inside the matching section's code block (without the fence lines) as the template and write it to that section's "Write to" path. To each file you just created, apply `/qa-my-app:init` Phase 0's `${user_config.browser_engine}` `mcpServers` block and, if `${user_config.auth_mode}` is `storage-state`, its **Saved login for `storage-state` mode** paragraph.
+1. If `.claude/agents/qa-page-analyzer.md` or `.claude/agents/qa-test-runner.md` is missing, Read `${CLAUDE_PLUGIN_ROOT}/skills/init/browser-agents.md`; for each missing file take the content inside the matching section's code block (without the fence lines) as the template and write it to that section's "Write to" path. To each file you just created, apply `/qa-my-app:init` Phase 0's `${user_config.browser_engine}` `mcpServers` block and, if `${user_config.auth_mode}` is `storage-state`, its **Saved login for `storage-state` mode** paragraph.
 2. If `${user_config.auth_mode}` is `per-role`, run `/qa-my-app:init` Phase 0.5 steps 1–5, whether or not the base files existed: they create the login map and the gitignore lines only if missing, then write every missing `qa-page-analyzer-<slug>` / `qa-test-runner-<slug>` pair with its `--storage-state` args.
 
-**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
+**Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by a single `-`, leading and trailing `-` stripped, and `role` when nothing is left.
 1. **Role.** For a task or journey: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.
 2. **Anonymous role** → `<base>`, `loginState` `"none"`.
 3. **`${user_config.browser_engine}` is `chrome-devtools`** (role not anonymous) → **Fallback** with note `logged-in testing needs browser_engine: playwright` and `DEF-needs-playwright-<slug>`.
@@ -82,12 +81,14 @@ The drift report JSON has this shape:
   "baseline": "ok",
   "stale":   [{ "path": "/customers", "sourceFile": "..." }],
   "removed": [{ "path": "/legacy", "sourceFile": "..." }],
-  "added":   ["app/reports/page.tsx", "..."]
+  "added":   ["app/reports/page.tsx", "..."]   // new route files; plain paths
 }
 ```
 
 ### Phase 0.5 — No baseline
-Skip this phase unless the drift report's `baseline` is `missing` or `no-git`. Then ask **one** `AskUserQuestion`: "I can't tell what changed since the catalog was built. Record the current code as the baseline (treat the catalog as current), or stop so you can run /qa-my-app:scan?" with the options "Record the baseline" and "Stop". On "Stop", stop. On "Record the baseline", Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md`, follow its "Record the baseline" section with the files from `catalog.routes[].sourceFile` (plus any layout files the catalog lists), and continue with an empty drift report (`stale`, `removed` and `added` all empty).
+- `baseline` is `no-git`: tell the user drift detection is off because this project is not a git repository (run `/qa-my-app:scan` to refresh the catalog). Do not ask a question; continue with an empty drift report (`stale`, `removed` and `added` all empty). Phase 3.5 (journeys) still runs.
+- `baseline` is `missing`: ask **one** `AskUserQuestion`: "I can't tell what changed since the catalog was built. Record the current code as the baseline (treat the catalog as current), or stop so you can run /qa-my-app:scan?" with the options "Record the baseline" and "Stop". On "Stop", stop. On "Record the baseline", Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md`, follow its "Record the baseline" section with the sorted, de-duplicated `catalog.routes[].sourceFile` list, and continue with an empty drift report (`stale`, `removed` and `added` all empty).
+- Any other `baseline`: skip this phase.
 
 ### Phase 1 — Reconcile
 Spawn the **`catalog-reconciler`** subagent with the drift report. It returns a plan:
@@ -100,14 +101,15 @@ Spawn the **`catalog-reconciler`** subagent with the drift report. It returns a 
 ```
 
 ### Phase 2 — Execute plan
-- If `plan.discover`: spawn `route-discoverer` restricted to the `added` files; merge new routes into the work list.
+- If `plan.discover` (that is, `added` has files): spawn `route-discoverer` restricted to the `added` files; merge the routes it returns into the work list as new routes (they count as `+ M` routes added and as "new routes" for Phase 3.5). Files it finds no route in are ignored.
+- Before the first analyzer spawn, Write `QA-tests/.qa-catalog/analyses/.gitkeep` (a single newline) so the screenshot folder exists; the Write tool creates missing folders, do not run mkdir.
 - For each route in `plan.rescan` ∪ newly-discovered: spawn the browser agent the dispatch block picks, then `test-author` in parallel batches of `${user_config.parallel_agents}` and `${user_config.parallel_test_authors}` respectively, with the same settings payloads as `/qa-my-app:init`. Each `qa-page-analyzer` spawn gets its own browser process — no `contextId` needed for isolation.
 - For each task in `plan.delete`: remove `QA-tests/tasks/<task>.md`. If a route is removed entirely, also remove its `QA-tests/routes/<slug>.md`.
 
 ### Phase 3 — Patch catalog
-- Update `QA-tests/catalog.json` in place: bump `generatedAt`, refresh `settingsSnapshot`, update `rolesAllowed`/`requiresAuth`/`guards`/`httpMethods` for rescanned items, add/remove route entries.
+- Update `QA-tests/catalog.json` in place: bump `generatedAt` (the current UTC time: run `date -u +%Y-%m-%dT%H:%M:%SZ` with Bash, on its own, and use its output; if the command is refused or fails, keep the previous `generatedAt` rather than inventing a time), refresh `settingsSnapshot`, update `rolesAllowed`/`requiresAuth`/`guards`/`httpMethods` for rescanned items, add/remove route entries.
 - Regenerate `QA-tests/catalog.md` from the JSON.
-- Run "Record the baseline" (Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` and follow that section) over all current source files: every route's `sourceFile` plus the layout and shared files the analyses list.
+- Run "Record the baseline" (Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md` and follow that section) with the sorted, de-duplicated list of every `catalog.routes[].sourceFile` after the patch.
 
 ### Phase 3.5 — Journeys
 Run this after the routes and tasks part of the catalog, `QA-tests/routes/*.md` and the baseline are updated, because `journey-author` reads them. This phase runs even when the drift report is empty (a catalog with no `journeys` key still gets its one proposal). Write the top-level `journeys` array of `QA-tests/catalog.json` and the Journeys table of `catalog.md` last.

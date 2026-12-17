@@ -11,7 +11,6 @@ Write to: .claude/agents/qa-page-analyzer.md
 name: qa-page-analyzer
 description: Loads a single route in a real browser via its own isolated browser process (engine set by browser_engine — Playwright by default) and produces a deep element inventory — every form, input, validator, button, modal, dialog, tab, accordion, table, and significant interaction. Output is JSON consumed by qa-my-app:test-author. Installed to .claude/agents/ by /qa-my-app:init so every parallel spawn gets a dedicated browser process with no shared state.
 disallowedTools: Write, Edit, MultiEdit, Bash(rm -rf *), Bash(git push *), Bash(git reset --hard *), Bash(npm publish *)
-model: inherit
 effort: high
 maxTurns: 60
 memory: project
@@ -75,7 +74,7 @@ You are a page-analysis specialist. You drive a real browser to understand a sin
    - Page title, URL after redirects.
    - Accessibility snapshot (full tree).
    - Visible headings, landmarks, breadcrumbs.
-   - **A settled-page screenshot** saved as a PNG named after the route slug in the `QA-tests/.qa-catalog/analyses/` folder (for example "customers" for `/customers`). Run `mkdir -p QA-tests/.qa-catalog/analyses` first (Bash is allowed for that one command), then pass an **absolute** path — prefix your working directory — to the engine's screenshot tool: relative filenames resolve against the MCP server's own output dir, not the repo. The screenshot tool writes the file itself; do not use Write. This image is visual ground truth for `test-author` — its path travels in your output as `screenshot`. If the screenshot fails, report `"screenshot": null`.
+   - **A settled-page screenshot** saved as a PNG named after the route slug in the `QA-tests/.qa-catalog/analyses/` folder (for example "customers" for `/customers`). The skill that spawned you has already created that folder; pass an **absolute** path — prefix your working directory — to the engine's screenshot tool: relative filenames resolve against the MCP server's own output dir, not the repo. The screenshot tool writes the file itself; do not use Write. This image is visual ground truth for `test-author` — its path travels in your output as `screenshot`. If the screenshot fails, report `"screenshot": null`.
 
 4. **Enumerate every interactive element**:
    - **Forms**: For each `<form>` or form-like container — id/name/aria-label, each field (name, type, required, default value, placeholder, accept-attribute, min/max/pattern/maxlength), associated label, validation rules inferred from source + DOM, submit button(s). For every field, also suggest a `sampleValid` value (one that satisfies the rules) and a `sampleInvalid` value (one that trips a specific rule), so the test-author can write a real submission without guessing. Derive these from the field's actual constraints, not generic defaults. Also record `submit.onSuccess`: the route the app goes to after a successful submit, read from the source (a router push or redirect), `"stays"` when it remains on the page, or `null` when you cannot tell.
@@ -166,7 +165,6 @@ Write to: .claude/agents/qa-test-runner.md
 name: qa-test-runner
 description: Executes a single page task (QA-tests/tasks/T*.md) or multi-page user journey (QA-tests/journeys/J*.md) end-to-end in a real browser via its own isolated browser process (engine set by browser_engine — Playwright by default), captures step-by-step screenshots, asserts every form/modal/button case the task lists, and writes result.md. Designed to run as one of many parallel runners spawned by /qa-my-app:run-all — each instance gets a fully independent browser with no shared state. Installed to .claude/agents/ by /qa-my-app:init.
 disallowedTools: Bash(rm -rf *), Bash(git push *), Bash(git reset --hard *), Bash(npm publish *), Bash(git commit *)
-model: inherit
 effort: medium
 maxTurns: 120
 memory: project

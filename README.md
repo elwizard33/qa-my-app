@@ -7,7 +7,7 @@
 [![Validate plugin](https://github.com/elwizard33/qa-my-app/actions/workflows/validate.yml/badge.svg)](https://github.com/elwizard33/qa-my-app/actions/workflows/validate.yml)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-Plugin-blueviolet)](https://code.claude.com/docs/en/plugins)
 [![plugin validate --strict](https://img.shields.io/badge/plugin%20validate-strict-success)](https://code.claude.com/docs/en/plugins-reference)
-[![tests](https://img.shields.io/badge/tests-81%20passing-success)](tests/)
+[![tests](https://img.shields.io/badge/tests-85%20passing-success)](tests/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-3.0.0-blue)](CHANGELOG.md)
 
@@ -190,7 +190,7 @@ behaviours nothing tests yet.
 
 #### Also available
 
-81 automated tests for QA My App itself · change-scoped `/verify` ·
+85 automated tests for QA My App itself · change-scoped `/verify` ·
 per-role authentication · real form submissions with observable-result assertions ·
 GitHub / Jira / Azure DevOps acceptance-criteria verification · isolated browser
 agents · reduced Claude context overhead · pinned browser MCP versions for
@@ -313,7 +313,7 @@ Every `/qa-my-app:run`, `/qa-my-app:run-all`, or `/qa-my-app:verify` invocation 
 - **Reviewable, replayable runs.** Every run lands in `QA-tests/results/runs/<UTC-timestamp>/` with a schema-rigid `result.md` per task, embedded screenshots, and an append-only `history.json`. Diff runs, find regressions by task id, ship a PR with the failing screenshots embedded.
 - **A Markdown run report, zero setup.** Every run also writes `report.md`: totals, a per-item table with verdicts and links to each `result.md`, defects, verification failures and possible leftover data. It is rewritten as the run progresses, and it opens in any editor or on GitHub.
 
-**At a glance:** 7 slash commands · 7 subagents · pluggable browser engine (Playwright default · Chrome DevTools) · 9 supported frameworks · 3 issue-tracker integrations · 81 automated tests for the plugin · strict-validated by CI on every push · zero test code to write.
+**At a glance:** 7 slash commands · 7 subagents · pluggable browser engine (Playwright default · Chrome DevTools) · 9 supported frameworks · 3 issue-tracker integrations · 85 automated tests for the plugin · strict-validated by CI on every push · zero test code to write.
 
 ### When to use QA My App
 
@@ -645,23 +645,27 @@ QA My App is **browser-engine agnostic**. The two browser-driving agents talk to
 
 ## Fewer permission prompts (optional)
 
-Because the plugin itself pre-approves nothing beyond reading files, Claude Code asks before it writes under `QA-tests/` or runs a git command. To approve the routine ones once, add this to your project's own `.claude/settings.json`:
+Because the plugin itself pre-approves nothing beyond reading files, Claude Code asks before it writes under `QA-tests/` or `.claude/agents/`, or runs a git or date command. To approve the routine ones once, add this to your project's own `.claude/settings.json`:
 
 ```json
 {
   "permissions": {
     "allow": [
-      "Write(QA-tests/**)",
       "Edit(QA-tests/**)",
-      "Bash(git status --porcelain)",
-      "Bash(git rev-parse HEAD)",
+      "Edit(.claude/agents/qa-*.md)",
+      "Bash(date -u *)",
+      "Bash(git status --porcelain*)",
+      "Bash(git rev-parse *)",
       "Bash(git diff --name-only *)",
       "Bash(git diff --cached --name-only)",
-      "Bash(git merge-base *)"
+      "Bash(git merge-base *)",
+      "Bash(git symbolic-ref *)"
     ]
   }
 }
 ```
+
+The Edit rules also cover writing new files in those places. Tracker setup commands (`claude mcp …`) are still asked each time, on purpose.
 
 The plugin itself pre-approves nothing beyond reading files, because the plugin directory requires that of organizations that aren't Verified.
 
@@ -697,7 +701,7 @@ The plugin is validated against the published Claude Code contract (manifest, sk
 - The plugin ships only Markdown, JSON and PNG files — no scripts, no hooks, no inline shell, no `#!` or `.sh` files, no remote MCP server and no credential handling; `tests/directory-policy.test.mjs` enforces this over `plugin/`.
 - Every reference to a procedure file uses `${CLAUDE_PLUGIN_ROOT}` so the plugin works regardless of install location.
 - Subagents cannot spawn other subagents (per Claude docs). The parallel run-all orchestrator therefore lives in the **skill** layer (main session), which fans work out to N `qa-test-runner` subagents in batches.
-- The repo's guard tests — the directory-policy rules over `plugin/`, the layout and release documents, and the dev tools — are **81 tests** under [`tests/`](tests/), run in CI on every push. Built on the stdlib [`node:test`](https://nodejs.org/api/test.html) runner, so the repo keeps its zero-dependency posture: `npm test` needs no install. The checks the plugin performs at run time are written procedures that Claude follows, so they are not covered by unit tests; the guard tests check their structure instead.
+- The repo's guard tests — the directory-policy rules over `plugin/`, the layout and release documents, and the dev tools — are **85 tests** under [`tests/`](tests/), run in CI on every push. Built on the stdlib [`node:test`](https://nodejs.org/api/test.html) runner, so the repo keeps its zero-dependency posture: `npm test` needs no install. The checks the plugin performs at run time are written procedures that Claude follows, so they are not covered by unit tests; the guard tests check their structure instead.
 - Issue-tracker MCPs (GitHub/Jira/ADO) are configured by the user at user-scope via `claude mcp add`, per [MCP docs](https://code.claude.com/docs/en/mcp). The plugin only prompts and prints the commands — it never stores credentials in the manifest.
 
 ---

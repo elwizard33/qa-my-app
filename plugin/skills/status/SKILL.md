@@ -35,7 +35,7 @@ Read `QA-tests/catalog.json`. A missing file, or one that does not parse, means 
 
 ### 3. Drift
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md`, follow its "Drift report" section, and keep its one-line notice text. Skip this step when there is no catalog.
+Read `${CLAUDE_PLUGIN_ROOT}/skills/sync/drift.md`, follow its "Drift report" section without `routeGlobs` (so new route files are not looked for), and keep its one-line notice text. Skip this step when there is no catalog.
 
 ### 4. Last run
 
@@ -91,7 +91,7 @@ Rules for each part:
 
 ### 6. JSON on request
 
-If the user asks for JSON (for example "status as json"), print this one object instead of the block, indented, with these field names. `agents` maps each agent name from step 1 to true or false. `catalog` is the step 2 figures (`version`, `framework`, `devUrl`, `generatedAt`, `routes`, `protected`, `roleRestricted`, `tasks`, `journeys`, `journeysWithData`, `integrations`), or `null` with no catalog. `credentials` is `null` unless the login map is present with no error; then it holds `present`, `source`, `defaultRole`, `rolesConfigured`, `rolesResolved` and `roles`, where each role keeps only `authMode`, `slug`, `resolved`, `reason`. `lastRun` is `{ "runId", "finishedAt", "totals" }` or `null`. `warnings` is the list of warning strings. `drift` is the drift report from step 3 (`null` with no catalog). `project` is the name of the project folder (the last part of the project root path).
+If the user asks for JSON (for example "status as json"), print this one object instead of the block, indented, with these field names. `agents` maps each agent name from step 1 to true or false. `catalog` is the step 2 figures (`version`, `framework`, `devUrl`, `generatedAt`, `routes`, `protected`, `roleRestricted`, `tasks`, `journeys`, `journeysWithData`, `integrations`), or `null` with no catalog. `savedLogins` is `null` unless the login map is present with no error; then it holds `present`, `source`, `defaultRole`, `rolesConfigured`, `rolesResolved` and `roles`, where each role keeps only `authMode`, `slug`, `resolved`, `reason`. `lastRun` is `{ "runId", "finishedAt", "totals" }` or `null`. `warnings` is the list of warning strings. `drift` is the drift report from step 3 (`null` with no catalog). `project` is the name of the project folder (the last part of the project root path).
 
 ### 7. Suggest the next step
 
@@ -100,6 +100,7 @@ After the block, suggest the single most relevant next command:
 - If `QA-tests/catalog.json` is absent → recommend `/qa-my-app:init`.
 - If the catalog is present but browser agents are missing → recommend `/qa-my-app:sync`; its pre-check installs the missing base and per-role agents.
 - If drift was reported (`⚠ N route(s) drifted`), or the notice says `Drift unknown — no baseline recorded` → recommend `/qa-my-app:sync`.
+- If the notice says `Drift detection off` (the project is not a git repository) → print that notice and recommend nothing for drift.
 - If a saved login is unresolved (the block shows `✗ <role>: … <reason>`) → tell the user to log in as that role and save the browser's storage state to the listed path (Playwright's guide: https://playwright.dev/docs/auth), then run `/qa-my-app:sync` if that role's `qa-*-<slug>.md` agents are missing (or `/qa-my-app:init` in a project without QA-tests/ yet).
 - If the block shows a `⚠` line in the warnings list (an agent or saved-login warning) → relay it verbatim; it is a security warning. The `⚠` in the drift notice is not a security warning; it is handled by the drift rule above.
 - If the catalog is present and up to date but there's no last run → recommend `/qa-my-app:run-all` (or `/qa-my-app:run <task>` for a single task).
