@@ -39,6 +39,20 @@ test("versions agree at 3.0.0 and CI runs the directory profile", () => {
   assert.match(changelog, /### Migration/);
 });
 
+test("the 3.0.0 release is documented", () => {
+  const changelog = readFileSync(join(ROOT, "CHANGELOG.md"), "utf8");
+  const start = changelog.indexOf("## [3.0.0]");
+  assert.ok(start >= 0, "CHANGELOG has a 3.0.0 heading");
+  const end = changelog.indexOf("## [2.0.0]");
+  assert.ok(end > start, "3.0.0 sits above 2.0.0");
+  const entry = changelog.slice(start, end);
+  for (const heading of ["### Removed", "### Changed", "### Added", "### Migration"]) {
+    assert.ok(entry.includes(heading), `3.0.0 entry has ${heading}`);
+  }
+  const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+  assert.match(readme, /badge\/version-3\.0\.0-blue/);
+});
+
 test("journeys are documented wherever users and contributors look", () => {
   const read = (p) => readFileSync(join(ROOT, p), "utf8");
   assert.match(read("CHANGELOG.md"), /journey-author/);
@@ -48,7 +62,7 @@ test("journeys are documented wherever users and contributors look", () => {
   assert.match(read("plugin/README.md"), /journey/i);
   assert.match(read("AGENTS.md"), /journey-author/);
   assert.match(read("AGENTS.md"), /pink/);
-  assert.match(read("docs/ARCHITECTURE.md"), /run-tag\.mjs/);
+  assert.match(read("docs/ARCHITECTURE.md"), /run-tag\.md/);
   assert.ok(existsSync(join(ROOT, "site/src/content/docs/guides/journeys.md")));
   assert.match(read("site/astro.config.mjs"), /guides\/journeys/);
 });

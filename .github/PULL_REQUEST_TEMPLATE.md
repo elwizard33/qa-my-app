@@ -10,7 +10,7 @@ patches are slow to review and hard to revert.
 ## Type of change
 
 - [ ] Bug fix
-- [ ] New feature (skill, agent, script)
+- [ ] New feature (skill, agent, procedure file)
 - [ ] Docs only
 - [ ] Refactor / internal cleanup
 - [ ] Breaking change
@@ -23,18 +23,18 @@ patches are slow to review and hard to revert.
 - [ ] [CHANGELOG.md](../CHANGELOG.md) updated under `[Unreleased]`
 - [ ] Docs updated — README, `site/src/content/docs/`, and `docs/ARCHITECTURE.md` as applicable
 
-- [ ] No hooks, inline shell, `#!`/`.sh` files or credential handling in `plugin/` (`tests/directory-policy.test.mjs` passes)
+- [ ] Only Markdown, JSON and PNG files in `plugin/`; no hooks, inline shell, `#!`/`.sh` files or credential handling (`tests/directory-policy.test.mjs` passes)
 
 ## If this touches a subagent
 
-- [ ] `model: inherit` (never a hardcoded model id)
+- [ ] No `model` key (inherit is the default; never a hardcoded model id)
 - [ ] No `hooks`, `mcpServers`, or `permissionMode` on a **plugin-scope** agent — those are silently ignored ([docs](https://code.claude.com/docs/en/sub-agents))
 - [ ] New plugin-scope agents added to the `agents` allowlist in `plugin.json`
 
 ## If this touches a skill
 
 - [ ] `disable-model-invocation: true` if it rewrites the catalog or drives a browser
-- [ ] Every spawned agent declared in `allowed-tools`
+- [ ] `allowed-tools` is exactly `Read, Grep, Glob`
 - [ ] No `${user_config.<sensitive_key>}` in the body — sensitive config never substitutes into skill content
 
 ## Breaking changes

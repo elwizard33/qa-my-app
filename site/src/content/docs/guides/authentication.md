@@ -54,11 +54,7 @@ If you change `auth_mode` or `auth_storage_state_path` later, delete the browser
 
 ## Check what resolves
 
-```bash
-node "<plugin folder>/scripts/auth-resolve.mjs" --status
-```
-
-`/qa-my-app:status` shows the same information. It reports whether each role's file exists; it never
+Run `/qa-my-app:status` to see it. It reports whether each role's file exists; it never
 reads one. It also warns about v1 browser-agent files, browser agents that do not load a saved login, a leftover Browserbase block, and an invalid login map.
 
 If any role has no saved file yet, `init` asks (`AskUserQuestion`) before analysis whether to capture the logins now or continue with those roles analyzed anonymously and their tasks reported BLOCKED.

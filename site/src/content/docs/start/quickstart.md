@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: The seven QA My App slash commands and the run dashboard.
+description: The seven QA My App slash commands and the run report.
 ---
 
 Once installed, drive everything from seven slash commands:
@@ -35,9 +35,9 @@ Once installed, drive everything from seven slash commands:
 The other five stay strictly manual. `init`, `sync`, and `scan` rewrite your catalog, and `run` /
 `run-all` spawn real browser runs — Claude will never start any of those on its own.
 
-## The live run dashboard
+## The run report
 
-Every `/qa-my-app:run`, `/qa-my-app:run-all`, or `/qa-my-app:verify` invocation writes a self-contained dashboard at `QA-tests/results/runs/<runId>/report.html`. Open it in a browser while the run is in flight — the page meta-refreshes every 3 seconds and shows the queue draining live (pending → dispatched → complete, with per-task verdicts, defects, and links to `result.md`). Once the run finishes, auto-refresh disables itself and the same file becomes the canonical browse view for that run.
+Every `/qa-my-app:run`, `/qa-my-app:run-all`, or `/qa-my-app:verify` invocation writes a Markdown report at `QA-tests/results/runs/<runId>/report.md`. Open it while the run is in flight — `run-all` rewrites it after every state change, so it shows the queue draining (pending → dispatched → complete, with per-task verdicts, defects, and links to `result.md`). Once the run finishes, the same file is the canonical browse view for that run.
 
 No server, no install, no dependencies — double-click to open.
 
@@ -48,4 +48,4 @@ No server, no install, no dependencies — double-click to open.
 /qa-my-app:run-all     # execute the whole catalog in parallel
 ```
 
-Subsequent runs are incremental — `/qa-my-app:sync` only re-analyses routes whose source fingerprint changed. See [How it works](/qa-my-app/guides/how-it-works/) for why this stays deterministic and PR-reviewable.
+Subsequent runs are incremental — `/qa-my-app:sync` only re-analyses routes whose source changed since the recorded git baseline. See [How it works](/qa-my-app/guides/how-it-works/) for why this stays deterministic and PR-reviewable.

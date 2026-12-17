@@ -18,4 +18,4 @@ description: Frameworks QA My App can discover routes from, and how to add your 
 
 ## Adding a framework
 
-Add a branch to `scripts/detect-framework.mjs` (detection) and a strategy block to `agents/route-discoverer.md` (per-framework discovery rules).
+Add a rule to `skills/init/detect-stack.md` (detection) and a strategy block to `agents/route-discoverer.md` (per-framework discovery rules).

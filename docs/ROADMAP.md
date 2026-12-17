@@ -4,7 +4,9 @@
 > record of what was intended versus what landed. Technical findings and audit
 > history live in [AUDIT.md](AUDIT.md) — this file is about *direction*.
 
-> **Since v2.0.0 the plugin ships no hooks** (directory policy for non-Verified organizations). Any stage below that relies on a hook must instead run on demand (a skill step or the user's own git pre-commit snippet). Plugin files now live under `plugin/` (`plugin/.claude-plugin/plugin.json`, `plugin/scripts/`, `plugin/agents/`, `plugin/skills/`).
+> **Since v3.0.0 the plugin ships no scripts** — only Markdown, JSON and PNG files. Where a stage below says "script" or `.mjs`, read it as a written procedure under `plugin/skills/` that a skill follows (for example `plugin/skills/verify/change-scope.md` and `plugin/skills/sync/drift.md` today), and as the "tests" those stages ask for, guard tests over the procedure's structure. The stage specs below are kept as written when they were planned.
+
+> **Since v2.0.0 the plugin ships no hooks** (directory policy for non-Verified organizations). Any stage below that relies on a hook must instead run on demand (a skill step or the user's own git pre-commit snippet). Plugin files now live under `plugin/` (`plugin/.claude-plugin/plugin.json`, `plugin/agents/`, `plugin/skills/`).
 
 ---
 
@@ -37,10 +39,10 @@ Everything in this release should reinforce that story.
 
 What exists today:
 
-| Script | Does | Doesn't |
+| Procedure (as of v1.1.0 a script) | Does | Doesn't |
 |---|---|---|
-| `catalog-diff.mjs` | SHA-compares cataloged source files; flags `stale` / `removed`; `--precommit` exits non-zero on drift | Judge whether a change is meaningful. Detect **added** routes — `added` is hardcoded `[]` and delegated to the route-discoverer during `sync` |
-| `change-scope.mjs` | Maps changed files → affected routes + tasks (working tree, `--staged`, `--branch`, `--files`); reports `unmatched` | Say whether the affected tasks still *cover* the changed behaviour |
+| Drift report (`skills/sync/drift.md`) | Compares cataloged source files with the git baseline; flags `stale` / `removed` | Judge whether a change is meaningful. Detect **added** routes — `added` is always `[]` and delegated to the route-discoverer during `sync` |
+| Change scope (`skills/verify/change-scope.md`) | Maps changed files → affected routes + tasks (working tree, staged, branch, explicit files); reports `unmatched` | Say whether the affected tasks still *cover* the changed behaviour |
 
 So the current loop is:
 
@@ -67,7 +69,7 @@ to stop the pipeline.
 ```text
 ┌─ Stage 1 ── deterministic, no model, no browser, <100ms ─────────┐
 │  git diff --cached                                               │
-│         ↓  change-scope.mjs        (exists)                      │
+│         ↓  change-scope            (exists)                      │
 │  affected routes + tasks                                         │
 │         ↓  change-significance.mjs (NEW)                         │
 │  { significance: none | low | high, signals: [...] }             │
@@ -86,7 +88,7 @@ to stop the pipeline.
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-#### Stage 1 — `plugin/scripts/change-significance.mjs` (new, pure stdlib)
+#### Stage 1 — change significance (new; a procedure such as `plugin/skills/verify/change-significance.md`)
 
 Deterministic heuristics over the diff. No model call, so it's free and safe to run
 on every commit.
@@ -111,7 +113,7 @@ on every commit.
 | Comments, imports, formatting | Inert |
 | Changes under `exclude_globs`, test files, stories | Not user-facing |
 
-Output contract (single-line JSON, same convention as the other scripts):
+Output contract (single-line JSON, same convention as the other procedures):
 
 ```json
 {
@@ -273,6 +275,6 @@ Shorter alternative: *Give Claude Code a persistent QA memory for your web app.*
 
 ## Later / unscheduled
 
-- **Added-route detection without a full `sync`.** `catalog-diff.mjs` hardcodes `added: []`. A cheap glob-vs-catalog comparison would let the hook say "3 new routes have no QA at all."
+- **Added-route detection without a full `sync`.** The drift report always returns `added: []`. A cheap glob-vs-catalog comparison would let the hook say "3 new routes have no QA at all."
 - **Coverage metrics.** `/qa-my-app:status` could report cataloged routes vs discovered routes, and tasks per route, to expose blind spots.
-- **Cowork support.** Currently out of scope: every skill shells out to `Bash(node *)` against a git checkout with a local dev server. Revisit only if that surface gains those primitives.
+- **Cowork support.** Currently out of scope: every skill runs read-only `git` commands against a git checkout with a local dev server. Revisit only if that surface gains those primitives.

@@ -27,7 +27,7 @@ QA-tests/
 │       └── 2026-05-28T14-22-11Z/      # one folder per /qa-my-app:run[-all] invocation
 │           ├── run.json               # run metadata + settings snapshot
 │           ├── task-queue.json        # live task index (run-all only)
-│           ├── report.html            # self-contained, auto-refreshing dashboard
+│           ├── report.md              # run report, rewritten as the run progresses
 │           ├── summary.md             # cross-task summary table
 │           ├── J01-customer-lifecycle/    # journeys get a result folder like tasks
 │           │   └── result.md
@@ -38,7 +38,7 @@ QA-tests/
 │           └── T03-customers-edit/
 │               └── ...
 └── .qa-catalog/
-    ├── fingerprints.json              # sha256 per analyzed source file
+    ├── baseline.json                  # git commit + source files the catalog was built from
     └── backup-20251108-1530/          # created by /qa-my-app:scan before overwrite
 ```
 
@@ -62,7 +62,7 @@ Every task file is identical in shape:
 
 ## Result file schema
 
-Every `result.md` is identical in shape and is validated by `scripts/verify-result.mjs` before the runner's output is accepted into the run. Excerpt:
+Every `result.md` is identical in shape and is checked against the written rules in `skills/run/result-check.md` before the runner's output is accepted into the run. Excerpt:
 
 ```markdown
 # T03-customers-edit: Edit customer — Result
@@ -107,4 +107,4 @@ Every `result.md` is identical in shape and is validated by `scripts/verify-resu
 - None
 ```
 
-This is parsed by `scripts/results-index.mjs` to maintain `history.json` and the per-task `latest.json` pointers.
+The supervisor reads it, following `skills/run/run-records.md`, to maintain `history.json` and the per-task `latest.json` pointers.

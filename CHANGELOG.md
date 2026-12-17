@@ -6,6 +6,40 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.0] — 2026-12-16
+
+The plugin now ships only Markdown, JSON and PNG files, so it passes the Claude plugin directory's rules for organizations that are not Verified (the 2.0.0 submission was refused a second time; see docs/AUDIT.md Pass 11). Everything 2.0.0 did still works except the HTML dashboard. The checks that used to be Node scripts are now written procedures that Claude follows, so they are exact in wording but no longer exact code.
+
+### Removed
+- **All Node scripts** (`plugin/scripts/`). Framework detection, drift detection, saved-login resolution, run tags, result checks, the results index, change scoping and the run report are now procedure files under `plugin/skills/`.
+- **The HTML dashboard.** `report.html` and its template are no longer produced; every run writes `report.md` instead.
+- **SHA-256 fingerprints.** `QA-tests/.qa-catalog/fingerprints.json` is no longer written and `routes[].fingerprint` leaves `catalog.json`.
+- **Pre-approved tool grants.** Every skill's `allowed-tools` is now exactly `Read, Grep, Glob`. Writes under `QA-tests/` and `.claude/agents/` and the read-only git commands ask for your approval (see "Fewer permission prompts" in the README for an optional allow-list).
+- **The browser-agent files in `plugin/agents/`.** The two browser agents' templates moved into `plugin/skills/init/browser-agents.md`; they were never loaded as plugin agents.
+- **The `--precommit` drift mode.** There is no script left to run from a git hook; `/qa-my-app:status` and `/qa-my-app:sync` still report drift on demand.
+- **The two byte-size screenshot warnings** of the old result check (a very small or byte-identical PNG). The vision spot-check, which looks at the images, covers blank and repeated captures.
+
+### Changed
+- **Procedures instead of scripts.** Skills read a procedure file (for example `skills/run/result-check.md`) and follow it. Each one states its inputs, its steps and the exact output shape. The checks keep the same rules and messages as before, but a model now follows them rather than code executing them, so wording of a result can vary slightly between runs.
+- **Drift uses a git baseline.** `QA-tests/.qa-catalog/baseline.json` records the commit the catalog was built at, the source files it was built from and which of them were already modified. Drift is the baseline files that changed in `git diff` or `git status`, plus the ones that were removed. With no git, or with a catalog from 2.0.0 that has no baseline, drift is reported as unknown and `/qa-my-app:sync` offers to record one.
+- **`report.md` replaces `report.html`.** Each run writes `<runRoot>/report.md` (run id, totals, a table of items with their verdicts and links to `result.md`, defects, verification failures and possible leftover data). `run-all` rewrites it after every state change.
+- **Appending a run to the history is safe to repeat.** Recording the same run twice no longer duplicates its entry in `history.json`.
+- **Browser agents are written from `skills/init/browser-agents.md`.** `/qa-my-app:init` and `/qa-my-app:sync` write `.claude/agents/qa-page-analyzer.md`, `qa-test-runner.md` and the per-role copies from the blocks in that file. Their content is unchanged.
+- **Plain frontmatter.** Skills and agents use single-line `key: value` frontmatter with documented keys only, and agents no longer set `model: inherit` (inheriting is the default).
+- `LICENSE` is now `plugin/LICENSE.md`.
+
+### Added
+- **Guard tests** in `tests/directory-policy.test.mjs`: only `.md`, `.json` and `.png` files in `plugin/`, at most 500 KiB of text, `allowed-tools` exactly `Read, Grep, Glob`, frontmatter limited to documented single-line keys, no `process.env` or `.mjs` mentions, and the browser-agent templates holding exactly two blocks.
+- **A `directory` branch** whose root is the contents of `plugin/`, used for the plugin directory submission and refreshed at each release.
+- **"Fewer permission prompts (optional)"** section in the README with an allow-list you can add to your own `.claude/settings.json`.
+
+### Migration
+1. Update the plugin.
+2. Run `/qa-my-app:sync` once and choose "record the baseline" (or run `/qa-my-app:scan` to rebuild the catalog).
+3. Delete `QA-tests/.qa-catalog/fingerprints.json`; it is no longer used.
+4. Old `report.html` files stay readable but are no longer produced; open `report.md` for new runs.
+5. Approve the permission prompts the first time they appear, or add the optional permission rules from the README.
+
 ## [2.0.0] — 2026-12-16
 
 Reworked to pass the Claude plugin directory policy for non-Verified organizations (v1.1.3 was refused on 2026-12-09). See docs/AUDIT.md Pass 10.
@@ -183,3 +217,4 @@ plugin marketplace.
 - 19 `userConfig` knobs (dev URL, parallelism, browser engine, browser channel, headless, settle ms, auth, roles, task depth, exclude globs).
 
 [0.1.0]: https://github.com/elwizard33/qa-my-app/releases/tag/v0.1.0
+[3.0.0]: https://github.com/elwizard33/qa-my-app/compare/v2.0.0...v3.0.0

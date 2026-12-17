@@ -8,10 +8,11 @@ please follow the process below so review is fast.
 1. **One change per PR.** Don't mix refactors, behaviour changes, and doc
    updates in the same patch.
 2. **No bypassing CI.** [`.github/workflows/validate.yml`](.github/workflows/validate.yml)
-   runs `claude plugin validate . --strict` on both manifests plus `node --check`
-   on every `.mjs` helper. All three must be green.
-3. **No hardcoded model names.** Every plugin subagent uses `model: inherit`.
-   New agents must do the same. Models are user-configurable; never
+   runs `claude plugin validate . --strict` on both manifests, the directory
+   profile check, `node --check` on the repo's dev tools and tests, and the test
+   suite. All of them must be green.
+3. **No hardcoded model names.** No plugin subagent sets `model` (inheriting
+   the session's model is the default). New agents must do the same. Models are user-configurable; never
    string-literal a model id (`claude-opus-4-x`, `gpt-4o`, etc.).
 4. **No breaking the namespace.** The plugin `name` is `qa-my-app` — matching the
    repo, the marketplace, and the docs site. Once the plugin is published to the
@@ -32,15 +33,16 @@ please follow the process below so review is fast.
 plugin/              # the only folder the plugin directory scans and ships
   .claude-plugin/
     plugin.json      # plugin manifest (single source of truth)
-  agents/            # 4 plugin-shipped subagents + 2 project-scope templates
-                     # (route-discoverer, test-author, catalog-reconciler and
-                     #  result-reviewer are plugin-namespaced; qa-page-analyzer +
-                     #  qa-test-runner are copied to .claude/agents/ by
-                     #  /qa-my-app:init Phase 0 so they can declare inline mcpServers)
+  LICENSE.md
+  README.md
+  agents/            # 5 plugin-shipped subagents (route-discoverer, test-author,
+                     #  journey-author, catalog-reconciler, result-reviewer)
   skills/            # 7 slash-command skills (init, scan, sync, status, run, run-all, verify)
-  scripts/           # Pure-stdlib Node helpers (no hooks, no .sh, no #! lines)
-  templates/         # report.html
-                     # (no .mcp.json — browser MCP is inline on the project-level agents)
+                     # plus the eight procedure files (detect-stack, login-map,
+                     #  drift, change-scope, run-tag, result-check, run-records)
+                     # and browser-agents.md, the templates for the two project-scope
+                     #  browser agents that init and sync write to .claude/agents/
+                     # (no scripts, no .mcp.json — the plugin ships only Markdown, JSON and PNG)
 tests/               # node:test suite, including directory-policy.test.mjs
 tools/               # repo-only tooling (strip-png-metadata.mjs), never shipped
 docs/AUDIT.md        # Single living audit log — append Pass N section per audit
@@ -58,7 +60,8 @@ The single living audit log lives at [docs/AUDIT.md](docs/AUDIT.md).
    npm run validate  # plugin validate --strict on both manifests
    claude plugin validate ./plugin --profile directory   # local subset of the directory's rules
    ```
-3. If you changed a `.mjs` script's behaviour, **add or update a test** under
+3. If you changed a rule the guard tests check (file types, frontmatter, tool
+   grants, the shared dispatch block), **add or update a test** under
    `tests/`. The suite uses the built-in `node:test` runner and has no
    dependencies — see [Testing](#testing).
 4. Update [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]` — every PR must
@@ -68,9 +71,9 @@ The single living audit log lives at [docs/AUDIT.md](docs/AUDIT.md).
 ## Adding a subagent
 
 - Place under `plugin/agents/<name>.md`.
-- Frontmatter requirements: `model: inherit`, `memory: project`. Optional:
-  `effort: low|medium|high`, `maxTurns: N`, `tools: [...]`,
-  `disallowedTools: [...]`.
+- Frontmatter: plain single-line `key: value` entries only — `name`,
+  `description`, `tools`, `effort`, `maxTurns`, `memory`, `color`. Do not set
+  `model` (inherit is the default).
 - **Forbidden frontmatter fields** (rejected by `--strict`): `hooks`,
   `mcpServers`, `permissionMode`. See [F-007 in
   docs/AUDIT.md](docs/AUDIT.md#f-007).
@@ -82,7 +85,11 @@ The single living audit log lives at [docs/AUDIT.md](docs/AUDIT.md).
 - Place under `plugin/skills/<name>/SKILL.md`.
 - Never use inline shell (`` !` `` or a ```` ```! ```` block) — tell Claude which command to run instead. The plugin directory refuses inline shell.
 - Frontmatter requirements: `description`, plus `when_to_use` when the skill is
-  model-invocable.
+  model-invocable; `allowed-tools` is exactly `Read, Grep, Glob`. Keep every
+  value on one line.
+- Logic that is more than a few lines belongs in a procedure file next to the
+  skill (`## Inputs`, `## Steps`, `## Output`, no frontmatter), read with
+  `Read ${CLAUDE_PLUGIN_ROOT}/skills/<owner>/<file>.md`.
 - **Invocation policy.** Any skill that overwrites the catalog or spawns a browser
   run (`init`, `scan`, `sync`, `run`, `run-all`) must set
   `disable-model-invocation: true` — Claude should never start a costly or
@@ -94,7 +101,7 @@ The single living audit log lives at [docs/AUDIT.md](docs/AUDIT.md).
 
 ## Hooks
 
-Do not add hooks. The plugin directory refuses hooks of every type from non-Verified organizations, so the plugin ships none (`tests/directory-policy.test.mjs` enforces it). Reference scripts from skills as `${CLAUDE_PLUGIN_ROOT}/scripts/<name>.mjs` — never absolute paths.
+Do not add hooks. The plugin directory refuses hooks of every type from non-Verified organizations, so the plugin ships none (`tests/directory-policy.test.mjs` enforces it). The plugin also ships no scripts: only Markdown, JSON and PNG files. Reference procedure files from skills as `${CLAUDE_PLUGIN_ROOT}/skills/<owner>/<file>.md` — never absolute paths.
 
 ## Releasing
 
@@ -106,8 +113,20 @@ Do not add hooks. The plugin directory refuses hooks of every type from non-Veri
    dual-source pitfall where `plugin.json` silently wins.
 2. Move `[Unreleased]` entries into a new `[X.Y.Z] — YYYY-MM-DD` section in
    [CHANGELOG.md](CHANGELOG.md).
-3. Tag: `git tag vX.Y.Z && git push --tags`.
-4. CI will re-run; create a GitHub Release pointing at the tag.
+3. Commit and push `main`, and wait for CI to be green.
+4. Refresh the `directory` branch, whose root is the contents of `plugin/`:
+   `git subtree split --prefix=plugin -b directory`, then
+   `git push origin directory --force`.
+5. Tag: `git tag vX.Y.Z && git push --tags`.
+6. Create a GitHub Release pointing at the tag.
+
+**Why the `directory` branch exists.** The plugin directory submission points at
+a repository folder and cannot be changed after submitting; only the tracked
+branch or tag can. The submission is for the repository root, but the plugin
+lives in `plugin/`, and the directory scans the whole submitted folder (it would
+see the repo's tests, docs and site, and the repo root is a marketplace, not a
+plugin). A branch whose root *is* `plugin/` fixes that without a new submission.
+It is rebuilt from `main` at every release, so the force-push is expected.
 
 Per the [plugin-marketplaces version-resolution
 docs](https://code.claude.com/docs/en/plugin-marketplaces#version-resolution),
@@ -159,15 +178,16 @@ plus plugins from partners and other authors. There is
 the self-serve routes are A (this repo) and B (the directory).
 
 > Platform support is **Claude Code only**. Cowork supports hooks, subagents, and
-> local MCP servers, but every skill here runs scoped `node` helper scripts — and some
-> `git` subcommands — against a git checkout with a dev server on localhost, which
+> local MCP servers, but every skill here runs read-only `git` commands
+> against a git checkout with a dev server on localhost, which
 > is not Cowork's surface.
 
 ## Testing
 
-The Node helpers under `plugin/scripts/` are the deterministic backbone of the plugin —
-drift detection, the result-schema gate, saved-login resolution. They're covered
-by a suite under `tests/` built on Node's built-in
+The plugin itself ships no code, so the suite under `tests/` is made of guard
+tests: it checks the shape of what ships (only Markdown, JSON and PNG files,
+`allowed-tools`, frontmatter, the shared dispatch block, the release documents)
+and the repo's dev tools. It is built on Node's built-in
 [`node:test`](https://nodejs.org/api/test.html) runner, so there is **nothing to
 install**:
 
@@ -176,21 +196,15 @@ npm test              # or: node --test "tests/*.test.mjs"
 npm run test:watch    # re-run on change while iterating
 ```
 
-Every script reads its project root from `CLAUDE_PROJECT_DIR`, which is what
-makes them testable: each test builds a throwaway project tree in `os.tmpdir()`,
-points the env var at it, runs the script as a subprocess, and asserts on the
-JSON output **and the exit code** — several scripts (`catalog-diff --precommit`,
-`auth-resolve`, `verify-result`) use the exit code as their real signal, so a
-test that only checks stdout would miss a regression. Helpers live in
-[`tests/helpers.mjs`](tests/helpers.mjs).
+Helpers live in [`tests/helpers.mjs`](tests/helpers.mjs).
 
 Guidelines when adding tests:
 
-- **Assert on the contract, not the implementation.** These scripts are consumed
-  by skills via their stdout JSON and exit code; that's the surface to pin.
-- **Cover the failure path.** The valuable tests here are the ones that catch a
-  result claiming `PASS` while a test case failed, or a saved login silently
-  resolving when its file is missing.
+- **Assert on the contract, not the implementation.** Pin the rule a reviewer
+  would enforce (for example "every skill grants exactly `Read, Grep, Glob`"),
+  not how the Markdown happens to be worded.
+- **Cover the failure path.** The valuable tests are the ones that fail when a
+  forbidden file type, tool grant or frontmatter key slips into `plugin/`.
 - **Check your test can fail.** Break the code deliberately and confirm the test
   catches it before you trust it. A suite that has never failed proves nothing.
 - Name tests as statements about behaviour, so a failure reads as a bug report.

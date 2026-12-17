@@ -4,7 +4,7 @@
 
 ## Run an audit
 
-1. Read every file in `plugin/.claude-plugin/`, `plugin/skills/**/SKILL.md`, `plugin/agents/*.md`, `plugin/scripts/*`. Hooks: v2 ships none — verify none were reintroduced (`plugin/hooks/` must not exist).
+1. Read every file in `plugin/.claude-plugin/`, `plugin/skills/**/*.md` (skills and procedure files), `plugin/agents/*.md`. Hooks and scripts: the plugin ships none — verify none were reintroduced (`plugin/hooks/` and `plugin/scripts/` must not exist, and only `.md`, `.json` and `.png` files may be under `plugin/`).
 2. Fetch the latest of these five Claude Code doc pages:
    - https://code.claude.com/docs/en/plugins-reference
    - https://code.claude.com/docs/en/plugins

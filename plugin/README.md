@@ -16,11 +16,33 @@ Run `/plugin marketplace add elwizard33/qa-my-app`, then `/plugin install qa-my-
 
 ## What it runs and writes
 
-- Written procedures (Markdown files inside the plugin) that Claude reads and follows when a command needs them: framework detection, drift checks, run tags, result verification and the Markdown run report.
-- Two browser agents that `/qa-my-app:init` copies into your project's `.claude/agents/` folder. Each one starts its own local browser through a pinned Model Context Protocol server: Playwright MCP version 0.0.78 (default) or Chrome DevTools MCP version 1.6.0, fetched by your Node.js package runner.
+- Written procedures (Markdown files inside the plugin) that Claude reads and follows when a command needs them: framework detection, drift checks, run tags, result verification and the Markdown run report (`report.md`).
+- Two browser agents that `/qa-my-app:init` writes into your project's `.claude/agents/` folder. Each one starts its own local browser through a pinned Model Context Protocol server: Playwright MCP version 0.0.78 (default) or Chrome DevTools MCP version 1.6.0, fetched by your Node.js package runner.
 - Files under `QA-tests/` in your project: the catalog, tasks, results and screenshots.
 
-It ships no hooks and no remote servers, and sends nothing anywhere except to the dev server URL you test.
+It ships no scripts, no hooks and no remote servers, and sends nothing anywhere except to the dev server URL you test.
+
+## Fewer permission prompts (optional)
+
+Claude Code asks before it writes under `QA-tests/` or runs a git command. To approve the routine ones once, add this to your project's own `.claude/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Write(QA-tests/**)",
+      "Edit(QA-tests/**)",
+      "Bash(git status --porcelain)",
+      "Bash(git rev-parse HEAD)",
+      "Bash(git diff --name-only *)",
+      "Bash(git diff --cached --name-only)",
+      "Bash(git merge-base *)"
+    ]
+  }
+}
+```
+
+The plugin itself pre-approves nothing beyond reading files, because the plugin directory requires that of organizations that aren't Verified.
 
 ## User journeys
 

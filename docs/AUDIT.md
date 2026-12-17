@@ -115,10 +115,37 @@
 | [F-102](#pass-10) | 🟠 High | per-role dispatch in the run skills | Per-role agents could be spawned for a missing or colliding login; now a verified BLOCKED `result.md` with `DEF-no-login-state-<slug>` / `DEF-missing-role-agent-<slug>` and no browser | ✅ Fixed (Pass 10) | Pass 10 |
 | [F-103](#pass-10) | 🟠 High | chrome-devtools advice | Logged-in testing was suggested on an engine that cannot load a saved login; now every non-anonymous task is BLOCKED with `DEF-needs-playwright-<slug>` | ✅ Fixed (Pass 10) | Pass 10 |
 | [F-104](#pass-10) | 🟠 High | dispatch + `status.mjs` login detection | `loginState` trusted settings over the agent file; dispatch and status now check the agent's frontmatter `args:` for `--storage-state` | ✅ Fixed (Pass 10) | Pass 10 |
+| [F-105](#pass-11) | 🟠 High | `allowed-tools` in every skill | Directory refuses any grant beyond `Read`, `Grep`, `Glob`, `LS` for non-Verified orgs (the `Bash(...)`, `Write`, `Edit` and `Agent(...)` grants); resolves the open check in F-100 | ✅ Fixed (Pass 11) — every skill grants exactly `Read, Grep, Glob` | Pass 11 |
+| [F-106](#pass-11) | 🔴 Critical | `plugin/scripts/*.mjs`, `plugin/templates/report.html` | Directory accepts only Markdown, text, JSON, YAML and PNG/JPEG/GIF/WebP/ICO files, and at most 500 KiB of text; `.mjs` and `.html` files were refused | ✅ Fixed (Pass 11) — scripts became procedure files under `skills/`, the HTML dashboard became `report.md` | Pass 11 |
+| [F-107](#pass-11) | 🟡 Medium | frontmatter of skills and agents | Keys or values outside the directory's list: block scalars in `when_to_use`, `model: inherit` | ✅ Fixed (Pass 11) — single-line `key: value` entries with documented keys only; `model` removed from plugin agents | Pass 11 |
+| [F-108](#pass-11) | 🟡 Medium | `plugin.json` | Config-file fields outside the directory's list; the list is not published | ⏳ Pending portal check — every field is documented and none was removed; the description no longer mentions scripts | Pass 11 |
+| [F-109](#pass-11) | 🟠 High | `scripts/results-index.mjs` | Reading `process.env.CLAUDE_PROJECT_DIR` was reported as a credential read | ✅ Fixed (Pass 11) — the script is gone; a guard test fails on any `process.env` text in `plugin/` | Pass 11 |
+| [F-110](#pass-11) | 🟠 High | submitted folder | The submission points at the repo root, which is a marketplace (no `plugin.json`), causing "Name changed after publishing" | ✅ Fixed (Pass 11) — a `directory` branch whose root is the contents of `plugin/`, refreshed at each release; the tracked branch is set in the portal | Pass 11 |
 
-**Counts:** 104 findings tracked · 64 fixed · 37 verified compliant / OK by design · 1 deferred (F-063) · 2 pending empirical check (F-093, F-100).
+**Counts:** 110 findings tracked · 69 fixed · 37 verified compliant / OK by design · 1 deferred (F-063) · 3 pending empirical check (F-093, F-100, F-108). F-100's open question was answered by Pass 11 (F-105); its row is left as written.
 
 ---
+
+## Pass 11 — 2026-12-16 — the second directory refusal: a scripts-free plugin {#pass-11}
+
+**Trigger.** 2.0.0 was refused by the plugin directory. The organization is not Verified, and for such organizations the directory accepts only a narrow set of things. The allowed lists are not published; the refusal text is the only source, and the local `claude plugin validate ./plugin --profile directory` does not check any of it.
+
+**Findings, causes and fixes.**
+
+| Finding | Cause | Fix |
+|---|---|---|
+| F-105 | Skills pre-approved `Bash(...)`, `Write`, `Edit` and `Agent(...)` in `allowed-tools`; only `Read`, `Grep`, `Glob` and `LS` are accepted. | Every skill's `allowed-tools` is exactly `Read, Grep, Glob`. Writes and the read-only git commands ask for the user's approval; the README gives an optional allow-list for the user's own settings. |
+| F-106 | `plugin/scripts/*.mjs` (11 files) and `plugin/templates/report.html` are file types the directory does not accept. | Each script became a written procedure in a Markdown file under `plugin/skills/` that the skill reads and follows (`detect-stack`, `login-map`, `drift`, `change-scope`, `run-tag`, `result-check`, `run-records`, and the browser-agent templates in `browser-agents.md`). `status.mjs` became the body of the status skill. The HTML dashboard became a Markdown `report.md`. |
+| F-107 | Frontmatter used block scalars (`when_to_use`) and `model: inherit`. | One-line `key: value` frontmatter with documented keys only; no plugin agent sets `model`. |
+| F-108 | The directory rejects config-file fields it does not list. | Reviewed: all `plugin.json` fields are documented, none removed; the description was reworded. Needs the portal's Validate on the `directory` branch to confirm. |
+| F-109 | `process.env.CLAUDE_PROJECT_DIR` in `results-index.mjs` was reported as a credential read. | The script is gone. `tests/directory-policy.test.mjs` fails if `process.env` or a `.mjs` mention appears in `plugin/`. |
+| F-110 | The submission tracks the repository root, which is a marketplace (`marketplace.json`, no `plugin.json`); this also produced "Name changed after publishing". A submission's repository and folder cannot change, only its branch or tag. | A `directory` branch whose root is the contents of `plugin/`, built with `git subtree split --prefix=plugin -b directory` and pushed with `git push origin directory --force` at each release. |
+
+**Behaviour changes users will notice** (all in CHANGELOG 3.0.0): drift uses a git baseline (`baseline.json`) instead of SHA-256 fingerprints; the HTML dashboard is replaced by `report.md`; the two byte-size screenshot warnings are gone (the vision spot-check covers blank or repeated captures); the `--precommit` drift mode is gone; recording the same run twice no longer duplicates its history entry; and checks that were exact code are now written procedures a model follows.
+
+**Guard tests added** to `tests/directory-policy.test.mjs`: allowed file extensions, 500 KiB limit, exact `allowed-tools`, frontmatter keys and one-line values, no `process.env` or `.mjs` text, the two browser-agent template blocks, and the byte-identical dispatch block in six skills. Released as 3.0.0.
+
+**Left open.** The portal's Validate on the `directory` branch is the only real check of F-108 and of any rule the refusal text did not name.
 
 ## Pass 10 — 2026-12-16 — directory policy for a non-Verified organization {#pass-10}
 

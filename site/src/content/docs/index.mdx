@@ -43,10 +43,10 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     Every result is checked twice: a schema/cross-check pass, then a vision spot-check that reads the actual screenshot and overrides a PASS or FAIL claim that doesn't match what's on screen. A false verdict has to fool both a parser and a vision model.
   </Card>
   <Card title="Stays in sync with your code" icon="approve-check">
-    Every analysed source file is fingerprinted, and `/qa-my-app:status` and `/qa-my-app:sync` report drift on demand (no hooks; an optional Git pre-commit guard is a copy-paste snippet) — so the next run tests what the UI actually does, not a stale plan.
+    The catalog remembers the git commit it was built at, and `/qa-my-app:status` and `/qa-my-app:sync` report drift on demand (no hooks) — so the next run tests what the UI actually does, not a stale plan.
   </Card>
   <Card title="Reviewable, replayable runs" icon="open-book">
-    Every run lands in `QA-tests/results/runs/<UTC-timestamp>/` with a schema-rigid `result.md` per task, embedded screenshots, an append-only history, and a self-contained auto-refreshing `report.html` dashboard.
+    Every run lands in `QA-tests/results/runs/<UTC-timestamp>/` with a schema-rigid `result.md` per task, embedded screenshots, an append-only history, and a Markdown `report.md` that is rewritten as the run progresses.
   </Card>
 </CardGrid>
 

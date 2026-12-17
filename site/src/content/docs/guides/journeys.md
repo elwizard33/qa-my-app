@@ -27,7 +27,7 @@ Only the first stage and the Cleanup stage open a URL directly. A stage whose de
 
 ## Run tags and cleanup
 
-Every record a run creates is named with a fixed-length run tag such as `QA-1216-142211-0071` (printed by `scripts/run-tag.mjs`: the date, the time of the run id, the item's position in the run and the attempt). Later stages assert on that exact record. Page tasks name their records with the tag too.
+Every record a run creates is named with a fixed-length run tag such as `QA-1216-142211-0071` (built by the rule in `skills/run/run-tag.md`: the date, the time of the run id, the item's position in the run and the attempt). Later stages assert on that exact record. Page tasks name their records with the tag too.
 
 Cleanup always runs, even after a failure, and deletes only records carrying the tag, through the app's own delete. A journey never edits or deletes a record it did not create, and never uses select-all or bulk delete. If the app has no delete, the result lists the records under **Leftover data**. If a journey never reports back, the run summary lists it under **Possible leftover data**, with its run tags, so you know what to look for.
 
@@ -41,7 +41,7 @@ Cleanup always runs, even after a failure, and deletes only records carrying the
 /qa-my-app:run-all T01,J02      # exact ids
 ```
 
-`run-all` works in two waves, page tasks first and journeys after, so a page task can never delete a record a journey is still using. Journeys run in parallel with each other, each with its own run tag. A run is limited to 999 items. Journey rows in the dashboard carry a **Journey** badge, and their results go through the same schema gate and vision spot-check as task results. A stage BLOCKED because an earlier stage failed was never attempted, so the vision check looks at the stage that failed instead.
+`run-all` works in two waves, page tasks first and journeys after, so a page task can never delete a record a journey is still using. Journeys run in parallel with each other, each with its own run tag. A run is limited to 999 items. Journey rows in the report carry a **Journey** badge, and their results go through the same schema gate and vision spot-check as task results. A stage BLOCKED because an earlier stage failed was never attempted, so the vision check looks at the stage that failed instead.
 
 ## Limits
 
