@@ -1,7 +1,7 @@
 ---
 description: Force a full re-scan of every route and rewrite every task, regardless of the recorded baseline. Use when the catalog drifted too far or when you change the test-author template or task depth. Destructive — overwrites QA-tests/tasks/ after backing them up.
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(git rev-parse *), Bash(git status *), Bash(mkdir -p *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob
 ---
 
 # /qa-my-app:scan — Full rescan
@@ -62,7 +62,7 @@ Identical to `/qa-my-app:init`. Honors `${user_config.parallel_agents}`, `${user
   ```
 Never read a storage-state file, never print one, and never put a username or password in a payload.
 
-When spawning route-discoverer and test-author, use the **plugin-namespaced names** (`qa-my-app:route-discoverer`, `qa-my-app:test-author`). When spawning browser agents, use the name the dispatch block picks (`qa-page-analyzer` or `qa-page-analyzer-<slug>`); spawning a subagent needs no pre-approval.
+When spawning route-discoverer and test-author, use the **plugin-namespaced names** (`qa-my-app:route-discoverer`, `qa-my-app:test-author`). When spawning browser agents, use the name the dispatch block picks (`qa-page-analyzer` or `qa-page-analyzer-<slug>`); the user is asked to approve each spawn.
 
 This skill behaves like `/qa-my-app:init` except:
 

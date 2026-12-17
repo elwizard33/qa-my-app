@@ -2,7 +2,6 @@
 name: catalog-reconciler
 description: Given a drift report (stale + removed + added source files), produces a minimal reconciliation plan describing which routes to rescan, which tasks to delete, and whether new route discovery is needed. Never touches the browser — pure planning.
 tools: Read, Grep, Glob
-model: inherit
 memory: project
 color: purple
 ---

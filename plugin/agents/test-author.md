@@ -2,7 +2,6 @@
 name: test-author
 description: Converts a Page Analysis JSON into one or more deep, executable QA task markdown files. Output covers happy path + every validation + every modal + every button + edge cases — never smoke tests. Uses an enforced template so /qa-my-app:run can parse and execute the task deterministically.
 tools: Read, Write, Edit, Glob
-model: inherit
 maxTurns: 30
 memory: project
 color: yellow

@@ -1,9 +1,8 @@
 ---
 description: Verify the work in flight — test only what changed. Resolves scope from this conversation + uncommitted git diff (default), a branch/PR range, an explicit path/route, or a connected issue tracker's acceptance criteria (e.g. /qa-my-app:verify PROJ-123). Re-authors the affected tasks so their happy paths fill forms with real data and submit, runs them in a real browser, and reports pass/fail per acceptance criterion. The fast inner-loop counterpart to the full-suite /qa-my-app:run-all.
-when_to_use: |
-  Use right after making a change to confirm it works, to test a specific page or ticket end-to-end, or to verify a PR before pushing. Trigger phrases include "verify this", "test what I changed", "does my change work", "verify the ticket", "test this page now", "check my PR", "verify PROJ-123", and "test the form I just built".
+when_to_use: Use right after making a change to confirm it works, to test a specific page or ticket end-to-end, or to verify a PR before pushing. Trigger phrases include "verify this", "test what I changed", "does my change work", "verify the ticket", "test this page now", "check my PR", "verify PROJ-123", and "test the form I just built".
 argument-hint: "[ticket-id | route | path | --branch [base] | --staged]"
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(git rev-parse *), Bash(claude mcp list *), Bash(mkdir -p *), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob
 ---
 
 # /qa-my-app:verify — Test what changed (or what a ticket asks for)
@@ -37,7 +36,7 @@ If `Catalog present` is `NO`, stop and tell the user to run `/qa-my-app:init` fi
 1. If `.claude/agents/qa-page-analyzer.md` or `.claude/agents/qa-test-runner.md` is missing, run `mkdir -p .claude/agents`, Read `${CLAUDE_PLUGIN_ROOT}/skills/init/browser-agents.md`; for each missing file take the content inside the matching section's code block (without the fence lines) as the template and write it to that section's "Write to" path. To each file you just created, apply `/qa-my-app:init` Phase 0's `${user_config.browser_engine}` `mcpServers` block and, if `${user_config.auth_mode}` is `storage-state`, its **Saved login for `storage-state` mode** paragraph.
 2. If `${user_config.auth_mode}` is `per-role`, run `/qa-my-app:init` Phase 0.5 steps 1–5, whether or not the base files existed: they create the login map and the gitignore lines only if missing, then write every missing `qa-page-analyzer-<slug>` / `qa-test-runner-<slug>` pair with its `--storage-state` args.
 
-When spawning `test-author`, use the plugin-namespaced name (`qa-my-app:test-author`). Browser agents use the project-level names (`qa-page-analyzer`, `qa-test-runner`). All are pre-approved in `allowed-tools`.
+When spawning `test-author`, use the plugin-namespaced name (`qa-my-app:test-author`). Browser agents use the project-level names (`qa-page-analyzer`, `qa-test-runner`). The user is asked to approve each spawn.
 
 **Pick the browser agent for each spawn.** QA My App never logs in and never handles a password: a protected role's browser starts already signed in from a saved Playwright storage-state file. `<base>` is `qa-page-analyzer` for a route analysis and `qa-test-runner` for a task or journey. `<slug>` is the role's `slug` from the login map; without one, the role name lowercased with every run of other characters than a–z and 0–9 replaced by `-`.
 1. **Role.** For a task or journey: its `Required role` field (default `${user_config.default_role}`, then `anonymous`). For a route analysis: the first entry of the route's `rolesAllowed` if it is non-empty, `${user_config.default_role}` if it is `[]`, `anonymous` if it is `null` or absent.

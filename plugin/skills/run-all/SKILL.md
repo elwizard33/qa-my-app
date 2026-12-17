@@ -2,7 +2,7 @@
 description: Run end-to-end tests for some or all pages and user journeys in this app. Asks the user which routes/tasks to cover (or accepts a filter argument), builds a persistent task-queue index for the run, dispatches batches of test-runner subagents in parallel, verifies each returned result.md against the schema and its screenshots against their claims (vision spot-check), retries verification failures once, then writes a final cross-task report. Use after a sprint, after a dependency bump, or before a release.
 argument-hint: [task-filter]
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Write, Edit, AskUserQuestion, Bash(git diff *), Bash(git status *), Bash(mkdir -p *), Agent(qa-test-runner), Agent(qa-my-app:result-reviewer)
+allowed-tools: Read, Grep, Glob
 ---
 
 # /qa-my-app:run-all — Full-platform parallel test run

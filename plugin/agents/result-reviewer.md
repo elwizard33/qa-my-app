@@ -2,7 +2,6 @@
 name: result-reviewer
 description: Adjudicates QA test results against their screenshot evidence using vision — reads each result.md claim, views the referenced PNGs, and returns a per-task confirmed/mismatch verdict. Spawned by /qa-my-app:run, /qa-my-app:run-all, and /qa-my-app:verify when the vision spot-check image set is too large for the supervisor to read in the main conversation.
 tools: Read, Glob
-model: inherit
 effort: medium
 maxTurns: 60
 memory: project

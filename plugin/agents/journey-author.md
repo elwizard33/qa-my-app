@@ -2,7 +2,6 @@
 name: journey-author
 description: Reads every page analysis in QA-tests/routes/ and links pages into multi-page user journeys — create a record, find it in the list, open it, edit it, use it elsewhere, remove it. In propose mode it returns a ranked list of journeys; in write mode it writes QA-tests/journeys/J*.md files the test runner executes in one browser session. Never drives a browser.
 tools: Read, Write, Edit, Glob
-model: inherit
 effort: high
 maxTurns: 40
 memory: project

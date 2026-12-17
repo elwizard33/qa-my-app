@@ -46,20 +46,21 @@ jobs:
       - name: Plugin directory checks (local subset of the directory's rules)
         run: npx -y @anthropic-ai/claude-code plugin validate ./plugin --profile directory
 
-      - name: Verify all .mjs scripts are syntactically valid
+      - name: Verify dev scripts are syntactically valid
         run: |
-          for f in plugin/scripts/*.mjs plugin/scripts/lib/*.mjs; do
+          for f in tools/*.mjs tests/*.mjs; do
             echo "Checking $f"
             node --check "$f"
           done
 
-      # Behavioural tests for the deterministic Node helpers — the drift
-      # detector, the result-schema gate, and the saved-login checker. Built on
-      # node:test so the repo keeps its zero-dependency posture.
+      # Guard tests for the directory-policy rules (only Markdown/JSON/PNG ship,
+      # Read/Grep/Glob grants, plain frontmatter, no hooks or inline shell) and
+      # the repo's own tooling. Built on node:test so the repo keeps its
+      # zero-dependency posture.
       # The glob is intentionally unquoted: Node only accepts glob patterns for
       # --test from v21, so the shell expands it into an explicit file list that
       # every supported Node version understands.
-      - name: Run the script test suite
+      - name: Run the test suite
         run: node --test tests/*.test.mjs
 
       - name: Verify marketplace source paths resolve to a real plugin

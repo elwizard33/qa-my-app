@@ -1,8 +1,7 @@
 ---
 name: route-discoverer
 description: Statically discovers every user-facing route in the project via filesystem + AST inspection. Returns a JSON array of routes with a rich schema (auth, roles, guards, HTTP methods, layouts, dynamic params). Framework-aware (Next.js app/pages, Vite + React Router, Angular, SvelteKit, Vue Router, Remix, Blazor .razor, plain HTML).
-tools: Read, Grep, Glob, Bash
-model: inherit
+tools: Read, Grep, Glob
 memory: project
 color: green
 ---

@@ -23,7 +23,7 @@ function walk(dir) {
 const FILES = walk(PLUGIN);
 const rel = (abs) => relative(PLUGIN, abs).split("\\").join("/");
 const text = (abs) => readFileSync(abs, "utf8");
-const TEXT_FILES = FILES.filter((f) => /\.(md|mjs|json|html|txt)$/.test(f) || f.endsWith("LICENSE"));
+const TEXT_FILES = FILES.filter((f) => /\.(md|json)$/.test(f));
 
 // Content of a browser-agent template: the code block under "## <name>" in skills/init/browser-agents.md.
 function template(name) {
@@ -72,9 +72,9 @@ describe("directory policy: no inline shell", () => {
 });
 
 describe("directory policy: no remote browser engine", () => {
-  test("no stagehand or browserbase text outside the status skill and status.mjs", () => {
+  test("no stagehand or browserbase text outside the status skill", () => {
     const hits = TEXT_FILES.filter(
-      (f) => rel(f) !== "scripts/status.mjs" && rel(f) !== "skills/status/SKILL.md" && /stagehand|browserbase/i.test(text(f)),
+      (f) => rel(f) !== "skills/status/SKILL.md" && /stagehand|browserbase/i.test(text(f)),
     );
     assert.deepEqual(hits.map(rel), []);
   });
@@ -187,11 +187,11 @@ describe("directory policy: assets and downloads", () => {
 describe("journeys: agent wiring", () => {
   const manifest = () => JSON.parse(text(join(PLUGIN, ".claude-plugin", "plugin.json")));
 
-  test("journey-author is a registered plugin agent with inherit model and no banned fields", () => {
+  test("journey-author is a registered plugin agent with no model line and no banned fields", () => {
     assert.ok(manifest().agents.includes("./agents/journey-author.md"));
     const fm = text(join(PLUGIN, "agents", "journey-author.md")).split("---")[1];
     assert.match(fm, /^name: journey-author$/m);
-    assert.match(fm, /^model: inherit$/m);
+    assert.equal(/^model:/m.test(fm), false);
     assert.match(fm, /^effort: high$/m);
     assert.match(fm, /^color: pink$/m);
     assert.equal(/^(hooks|mcpServers|permissionMode):/m.test(fm), false);
@@ -269,11 +269,11 @@ describe("journeys: runner and task data", () => {
 
 describe("journeys: authoring skills", () => {
   const skill = (s) => text(join(PLUGIN, "skills", s, "SKILL.md"));
-  const tools = (s) => skill(s).split("\n").find((l) => l.startsWith("allowed-tools:")) ?? "";
 
-  test("init, scan and sync can spawn journey-author and honour max_journeys", () => {
+  test("init, scan and sync spawn journey-author and honour max_journeys", () => {
+    for (const s of ["init", "sync"]) assert.match(skill(s), /qa-my-app:journey-author/, s);
+    assert.match(skill("scan"), /Phase 4\.5 in full/);
     for (const s of ["init", "scan", "sync"]) {
-      assert.match(tools(s), /Agent\(qa-my-app:journey-author\)/, s);
       assert.match(skill(s), /user_config\.max_journeys/, s);
     }
   });
@@ -295,7 +295,8 @@ describe("journeys: authoring skills", () => {
   });
 
   test("scan and sync can ask the journey question", () => {
-    for (const s of ["scan", "sync"]) assert.match(tools(s), /AskUserQuestion/, s);
+    assert.match(skill("scan"), /propose, ask once, write, record/);
+    assert.match(skill("sync"), /AskUserQuestion/);
   });
 
   test("sync runs journeys after the catalog patch and respects the cap", () => {
@@ -313,7 +314,6 @@ describe("journeys: authoring skills", () => {
 
 describe("journeys: running skills", () => {
   const skill = (s) => text(join(PLUGIN, "skills", s, "SKILL.md"));
-  const tools = (s) => skill(s).split("\n").find((l) => l.startsWith("allowed-tools:")) ?? "";
 
   test("run, run-all and verify can compute run tags and pass them to the runner", () => {
     for (const s of ["run", "run-all", "verify"]) {
@@ -337,7 +337,7 @@ describe("journeys: running skills", () => {
     const v = skill("verify");
     assert.match(v, /affectedJourneys/);
     assert.match(v, /never proposes new journeys/i);
-    assert.match(tools("verify"), /Agent\(qa-my-app:journey-author\)/);
+    assert.match(v, /qa-my-app:journey-author/);
   });
 
   test("the dispatch block covers journeys", () => {
@@ -548,6 +548,44 @@ describe("directory policy: change scope and status are instructions", () => {
   });
   test("no Markdown file in plugin/ names a plugin script", () => {
     const hits = TEXT_FILES.filter((f) => f.endsWith(".md") && /scripts\/[a-z-]+\.mjs|CLAUDE_PLUGIN_ROOT\}\/scripts/.test(text(f)));
+    assert.deepEqual(hits.map(rel), []);
+  });
+});
+
+describe("directory policy: non-Verified file, tool and frontmatter rules", () => {
+  const frontmatter = (abs) => {
+    const m = /^---\n([\s\S]*?)\n---\n/.exec(text(abs));
+    assert.ok(m, `${rel(abs)} has no frontmatter`);
+    return m[1].split("\n");
+  };
+  const skills = FILES.filter((f) => /skills\/[^/]+\/SKILL\.md$/.test(rel(f)));
+  const agents = FILES.filter((f) => /^agents\/[^/]+\.md$/.test(rel(f)));
+  test("only Markdown, JSON and PNG files ship", () => {
+    assert.deepEqual(FILES.filter((f) => !/\.(md|json|png)$/.test(f)).map(rel), []);
+  });
+  test("non-image files total at most 500 KiB", () => {
+    const bytes = FILES.filter((f) => !f.endsWith(".png")).reduce((n, f) => n + statSync(f).size, 0);
+    assert.ok(bytes <= 500 * 1024, `${bytes} bytes`);
+  });
+  test("every skill pre-approves only Read, Grep, Glob", () => {
+    assert.equal(skills.length, 7);
+    for (const f of skills) assert.ok(frontmatter(f).includes("allowed-tools: Read, Grep, Glob"), rel(f));
+  });
+  test("frontmatter is plain one-line keys from the allowed lists", () => {
+    const SKILL_KEYS = ["description", "argument-hint", "disable-model-invocation", "allowed-tools", "when_to_use"];
+    const AGENT_KEYS = ["name", "description", "tools", "effort", "maxTurns", "memory", "color"];
+    for (const [files, keys] of [[skills, SKILL_KEYS], [agents, AGENT_KEYS]]) {
+      for (const f of files) for (const line of frontmatter(f)) {
+        const m = /^([A-Za-z_-]+): (\S.*)$/.exec(line);
+        assert.ok(m, `${rel(f)}: not a plain key: value line → ${line}`);
+        assert.ok(keys.includes(m[1]), `${rel(f)}: key ${m[1]}`);
+        assert.ok(!/^[|>]/.test(m[2]), `${rel(f)}: block scalar in ${m[1]}`);
+      }
+    }
+  });
+  test("no code-era leftovers in shipped text", () => {
+    const hits = TEXT_FILES.filter((f) => /process\.env|\.mjs\b|model: inherit|templates\/report/.test(
+      rel(f) === "skills/init/browser-agents.md" ? text(f).replace(/model: inherit/g, "") : text(f)));
     assert.deepEqual(hits.map(rel), []);
   });
 });

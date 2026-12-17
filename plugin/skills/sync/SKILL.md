@@ -1,7 +1,7 @@
 ---
 description: Re-scan only the routes whose source files changed since the last catalog generation, then patch QA-tests/catalog.json with adds/updates/removes. Run after pulling changes, before committing, or when /qa-my-app:status reports drift. Idempotent. Honors plugin user-config for parallelism, auth, and task depth.
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(git diff *), Bash(git status *), Bash(git rev-parse *), Bash(mkdir -p *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:catalog-reconciler), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob
 ---
 
 # /qa-my-app:sync — Reconcile catalog with current code
@@ -74,7 +74,7 @@ If `Catalog present` is `NO`, **stop** and tell the user to run `/qa-my-app:init
   ```
 Never read a storage-state file, never print one, and never put a username or password in a payload.
 
-When spawning catalog-reconciler, route-discoverer, and test-author, use the **plugin-namespaced names** (`qa-my-app:catalog-reconciler`, `qa-my-app:route-discoverer`, `qa-my-app:test-author`). When spawning browser agents, use the name the dispatch block picks (`qa-page-analyzer` or `qa-page-analyzer-<slug>`); spawning a subagent needs no pre-approval.
+When spawning catalog-reconciler, route-discoverer, and test-author, use the **plugin-namespaced names** (`qa-my-app:catalog-reconciler`, `qa-my-app:route-discoverer`, `qa-my-app:test-author`). When spawning browser agents, use the name the dispatch block picks (`qa-page-analyzer` or `qa-page-analyzer-<slug>`); the user is asked to approve each spawn.
 
 The drift report JSON has this shape:
 ```json

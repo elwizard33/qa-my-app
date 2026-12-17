@@ -2,7 +2,7 @@
 description: Bootstrap a fresh QA-tests/ folder in this project. Auto-detects the framework, discovers every route, loads each page in a real browser, inventories every form/button/modal/role guard, and writes deep test tasks. Use on a new project or to re-baseline the catalog. Optional argument is the dev server URL (defaults to the configured value, then to the framework-detected default).
 argument-hint: [dev-server-url]
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, Bash(git status *), Bash(git rev-parse *), Bash(mkdir -p *), Bash(claude mcp list *), Agent(qa-my-app:route-discoverer), Agent(qa-page-analyzer), Agent(qa-my-app:test-author), Agent(qa-my-app:journey-author)
+allowed-tools: Read, Grep, Glob
 ---
 
 # /qa-my-app:init — Bootstrap QA-tests/
@@ -36,7 +36,7 @@ If any value is empty, fall back to a sensible default.
 
 ## Instructions
 
-When spawning subagents, use the **plugin-namespaced names** for the non-browser agents (`qa-my-app:route-discoverer`, `qa-my-app:test-author`, `qa-my-app:journey-author`) and the **project-level names** for the browser agents (`qa-page-analyzer`, or `qa-page-analyzer-<slug>` per role — installed in Phases 0 and 0.5 below). All are pre-approved in `allowed-tools` above.
+When spawning subagents, use the **plugin-namespaced names** for the non-browser agents (`qa-my-app:route-discoverer`, `qa-my-app:test-author`, `qa-my-app:journey-author`) and the **project-level names** for the browser agents (`qa-page-analyzer`, or `qa-page-analyzer-<slug>` per role — installed in Phases 0 and 0.5 below). The user is asked to approve each spawn.
 
 If `Existing QA-tests folder` is `EXISTS`, **stop** and tell the user to run `/qa-my-app:sync` instead, or delete `QA-tests/` first.
 
