@@ -1,6 +1,6 @@
 ---
 description: Execute a single QA task or user journey end-to-end via the qa-test-runner subagent (project-level, installed by /qa-my-app:init). Writes a date-stamped result.md with per-TC pass/fail, embedded screenshots, console errors, and network failures, verifies it mechanically (the result check) and against its screenshot evidence (vision spot-check), then appends to QA-tests/results/history.json. Argument is the task or journey id (e.g. T03, T03-customers-create, or J01).
-argument-hint: <task-or-journey-id>
+argument-hint: "<task-or-journey-id>"
 disable-model-invocation: true
 allowed-tools: Read, Grep, Glob
 ---

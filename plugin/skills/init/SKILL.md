@@ -1,6 +1,6 @@
 ---
 description: Bootstrap a fresh QA-tests/ folder in this project. Auto-detects the framework, discovers every route, loads each page in a real browser, inventories every form/button/modal/role guard, and writes deep test tasks. Use on a new project or to re-baseline the catalog. Optional argument is the dev server URL (defaults to the configured value, then to the framework-detected default).
-argument-hint: [dev-server-url]
+argument-hint: "[dev-server-url]"
 disable-model-invocation: true
 allowed-tools: Read, Grep, Glob
 ---
@@ -36,7 +36,7 @@ If any value is empty, fall back to a sensible default.
 
 ## Instructions
 
-When spawning subagents, use the **plugin-namespaced names** for the non-browser agents (`qa-my-app:route-discoverer`, `qa-my-app:test-author`, `qa-my-app:journey-author`) and the **project-level names** for the browser agents (`qa-page-analyzer`, or `qa-page-analyzer-<slug>` per role — installed in Phases 0 and 0.5 below). The user is asked to approve each spawn.
+When spawning subagents, use the **plugin-namespaced names** for the non-browser agents (`qa-my-app:route-discoverer`, `qa-my-app:test-author`, `qa-my-app:journey-author`) and the **project-level names** for the browser agents (`qa-page-analyzer`, or `qa-page-analyzer-<slug>` per role — installed in Phases 0 and 0.5 below). Claude Code may ask the user to approve each spawn.
 
 If `Existing QA-tests folder` is `EXISTS`, **stop** and tell the user to run `/qa-my-app:sync` instead, or delete `QA-tests/` first.
 

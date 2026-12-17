@@ -21,6 +21,9 @@ test("plugin lives in plugin/ and the marketplace points at it", () => {
   for (const p of ["agents", "skills", "scripts", "templates", ".claude-plugin/plugin.json"]) {
     assert.equal(existsSync(join(ROOT, p)), false, `${p} must not remain at the repo root`);
   }
+  for (const p of ["scripts", "templates", "hooks", "bin"]) {
+    assert.equal(existsSync(join(ROOT, "plugin", p)), false, `plugin/${p} must not exist`);
+  }
   const mp = JSON.parse(readFileSync(join(ROOT, ".claude-plugin", "marketplace.json"), "utf8"));
   assert.equal(mp.plugins[0].source, "./plugin");
 });
