@@ -114,19 +114,16 @@ Do not add hooks. The plugin directory refuses hooks of every type from non-Veri
 2. Move `[Unreleased]` entries into a new `[X.Y.Z] — YYYY-MM-DD` section in
    [CHANGELOG.md](CHANGELOG.md).
 3. Commit and push `main`, and wait for CI to be green.
-4. Refresh the `directory` branch, whose root is the contents of `plugin/`:
-   `git subtree split --prefix=plugin -b directory`, then
-   `git push origin directory --force`.
-5. Tag: `git tag vX.Y.Z && git push --tags`.
-6. Create a GitHub Release pointing at the tag.
+4. Tag: `git tag vX.Y.Z && git push --tags`.
+5. Create a GitHub Release pointing at the tag.
 
-**Why the `directory` branch exists.** The plugin directory submission points at
-a repository folder and cannot be changed after submitting; only the tracked
-branch or tag can. The submission is for the repository root, but the plugin
-lives in `plugin/`, and the directory scans the whole submitted folder (it would
-see the repo's tests, docs and site, and the repo root is a marketplace, not a
-plugin). A branch whose root *is* `plugin/` fixes that without a new submission.
-It is rebuilt from `main` at every release, so the force-push is expected.
+**How the plugin directory gets it.** The directory submission is for this
+repository with **plugin path `plugin`** on `main`, so the directory reads and
+scans only `plugin/` — the layout its docs describe for a plugin that is one
+folder in a larger repository. A push to `main` is all a release needs; there is
+no separate branch. A submission's repository and folder cannot be changed after
+submitting, so a submission that points at the repository root has to be replaced
+by a new one with the plugin path.
 
 Per the [plugin-marketplaces version-resolution
 docs](https://code.claude.com/docs/en/plugin-marketplaces#version-resolution),

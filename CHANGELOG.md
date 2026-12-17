@@ -36,7 +36,6 @@ The plugin now ships only Markdown, JSON and PNG files, so it passes the Claude 
 
 ### Added
 - **Guard tests** in `tests/directory-policy.test.mjs`: only `.md`, `.json` and `.png` files in `plugin/`, at most 500 KiB of text, `allowed-tools` exactly `Read, Grep, Glob`, frontmatter limited to documented single-line keys, no `process.env` or `.mjs` mentions, and the browser-agent templates holding exactly two blocks.
-- **A `directory` branch** whose root is the contents of `plugin/`, used for the plugin directory submission and refreshed at each release.
 - **"Fewer permission prompts (optional)"** section in the README with an allow-list you can add to your own `.claude/settings.json`.
 
 ### Migration
