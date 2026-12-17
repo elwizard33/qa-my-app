@@ -53,7 +53,7 @@ test("the 2.1.0 release is documented", () => {
     assert.ok(entry.includes(heading), `2.1.0 entry has ${heading}`);
   }
   const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-  assert.match(readme, /badge\/version-3\.0\.0-blue/);
+  assert.match(readme, /badge\/version-2\.1\.0-blue/);
 });
 
 test("journeys are documented wherever users and contributors look", () => {
